@@ -1,4 +1,4 @@
-NRM - Navi Rueda Mod v1.3.0 (Dedicado para sol :3)
+NRM - Navi Rueda Mod v1.3.1 (Dedicado para sol :3)
 ======================================================
 
 Rueda de emotes de CelesteNet controlada con teclado, con catálogo completo de

@@ -145,7 +145,7 @@ namespace NRM
 
         public const int PageSize = 8;
         public const int MaxEmotes = 256;
-        public const int CurrentEmoteCatalogVersion = 2;
+        public const int CurrentEmoteCatalogVersion = 3;
         private const string LogTag = "NRM";
         private static readonly TimeSpan HotReloadInterval = TimeSpan.FromSeconds(1);
 

@@ -347,6 +347,11 @@ namespace NRM
                 return;
             }
 
+            if (settings.HasCustomSavedEmotes)
+            {
+                settings.SavedEmotes = new List<string>(EmoteConfig.Emotes);
+            }
+
             MigrateCatalogEmotesIfNeeded(settings);
             SyncSettingsBindingsFromConfig();
             if (HasAnyInitializedKeyBinding(settings))
@@ -371,10 +376,11 @@ namespace NRM
             if (addedCount > 0)
             {
                 EmoteConfig.SetEmotes(merged, persistToDisk: EmoteConfig.HasWritableDiskConfig);
-                if (settings.HasCustomSavedEmotes)
-                {
-                    settings.SavedEmotes = new List<string>(EmoteConfig.Emotes);
-                }
+            }
+
+            if (settings.HasCustomSavedEmotes)
+            {
+                settings.SavedEmotes = new List<string>(EmoteConfig.Emotes);
             }
 
             settings.AppliedEmoteCatalogVersion = NrmEmoteConfig.CurrentEmoteCatalogVersion;
