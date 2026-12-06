@@ -66,6 +66,14 @@ namespace NRM
         [SettingSubText("MODOPTIONS_NRM_ENABLE_PAGE_SWITCH_SUB")]
         public bool EnablePageSwitching { get; set; } = true;
 
+        [SettingName("MODOPTIONS_NRM_SLOTS_PER_PAGE")]
+        [SettingSubText("MODOPTIONS_NRM_SLOTS_PER_PAGE_SUB")]
+        public int WheelSlotsPerPage { get; set; } = NrmEmoteConfig.PageSize;
+
+        [SettingName("MODOPTIONS_NRM_FREEZE_PLAYER")]
+        [SettingSubText("MODOPTIONS_NRM_FREEZE_PLAYER_SUB")]
+        public bool FreezePlayerOnWheel { get; set; } = false;
+
         [SettingName("MODOPTIONS_NRM_AUTOCONNECT")]
         [SettingSubText("MODOPTIONS_NRM_AUTOCONNECT_SUB")]
         public bool AutoConnectCelesteNet { get; set; } = true;
@@ -182,6 +190,34 @@ namespace NRM
             option.Change(selected =>
             {
                 NavigationMode = selected;
+                NrmModule.Instance?.SaveSettings();
+            });
+
+            menu.Add(option);
+            option.AddDescription(menu, description);
+        }
+
+        /// <summary>
+        /// Crea el selector de cantidad de casillas por pestaña en la rueda (8, 12 o 16).
+        /// </summary>
+        public void CreateWheelSlotsPerPageEntry(TextMenu menu, bool inGame)
+        {
+            string label = "MODOPTIONS_NRM_SLOTS_PER_PAGE".DialogCleanOrNull() ?? "Casillas por pestaña";
+            string description = "MODOPTIONS_NRM_SLOTS_PER_PAGE_SUB".DialogCleanOrNull()
+                ?? "8 (Clásico): 8 direcciones. 12 o 16: usa Izq/Der para girar y Arr/Ab para saltar.";
+
+            int sanitized = NrmEmoteConfig.SanitizePageSize(WheelSlotsPerPage);
+            string slot8Label = "MODOPTIONS_NRM_SLOTS_8".DialogCleanOrNull() ?? "8 (Clásico)";
+            string slot12Label = "MODOPTIONS_NRM_SLOTS_12".DialogCleanOrNull() ?? "12";
+            string slot16Label = "MODOPTIONS_NRM_SLOTS_16".DialogCleanOrNull() ?? "16";
+
+            var option = new TextMenu.Option<int>(label);
+            option.Add(slot8Label, 8, sanitized == 8);
+            option.Add(slot12Label, 12, sanitized == 12);
+            option.Add(slot16Label, 16, sanitized == 16);
+            option.Change(selected =>
+            {
+                WheelSlotsPerPage = NrmEmoteConfig.SanitizePageSize(selected);
                 NrmModule.Instance?.SaveSettings();
             });
 

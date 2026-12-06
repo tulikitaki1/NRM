@@ -171,6 +171,8 @@ namespace NRM
             WheelActivationMode mode = settings?.ActivationMode ?? WheelActivationMode.Hold;
             WheelNavigationMode navMode = settings?.NavigationMode ?? WheelNavigationMode.Arrows;
             bool enablePageSwitching = settings?.EnablePageSwitching ?? true;
+            int pageSize = NrmEmoteConfig.SanitizePageSize(settings?.WheelSlotsPerPage ?? NrmEmoteConfig.PageSize);
+            bool freezePlayer = settings?.FreezePlayerOnWheel ?? false;
 
             NrmEffectiveKeys keys = ResolveEffectiveKeys(navMode, _config);
 
@@ -180,17 +182,24 @@ namespace NRM
             bool controllerWheelShown = cnetEmote?.Wheel?.Shown ?? false;
             bool consoleOpen = Engine.Commands?.Open ?? false;
 
+            bool weAreFreezing = _wheel != null && _wheel.IsFreezingScene;
+            bool externalPause = level != null && level.Paused && !weAreFreezing;
+            bool externalOverlay = level != null && level.Overlay != null && !(_wheel?.IsOwnOverlay(level.Overlay) ?? false);
+
 #pragma warning disable CS0618
             bool canInteract = enabled
                 && level != null
-                && !level.Paused
+                && !externalPause
+                && !externalOverlay
                 && _player != null
                 && !_player.Dead
-                && Engine.TimeRate > 0.05f
+                && (Engine.TimeRate > 0.05f || weAreFreezing)
                 && !consoleOpen
                 && !(chat?.Active ?? false)
                 && !controllerWheelShown;
 #pragma warning restore CS0618
+
+            bool confirmPressed = IsExpandedConfirmPressed(kb, in keys);
 
             var wheelInput = new NrmWheelInput
             {
@@ -204,25 +213,32 @@ namespace NRM
                 DownDown = kb != null && AnyKeyCheck(kb, keys.NavDownKeys),
                 LeftDown = kb != null && AnyKeyCheck(kb, keys.NavLeftKeys),
                 RightDown = kb != null && AnyKeyCheck(kb, keys.NavRightKeys),
+                UpPressed = kb != null && AnyKeyPressed(kb, keys.NavUpKeys),
+                DownPressed = kb != null && AnyKeyPressed(kb, keys.NavDownKeys),
+                LeftPressed = kb != null && AnyKeyPressed(kb, keys.NavLeftKeys),
+                RightPressed = kb != null && AnyKeyPressed(kb, keys.NavRightKeys),
                 CancelPressed = kb != null && AnyKeyPressed(kb, keys.CancelKeys),
+                ConfirmPressed = confirmPressed,
                 PrevPagePressed = enablePageSwitching && kb != null && AnyKeyPressed(kb, keys.PrevPageKeys),
                 NextPagePressed = enablePageSwitching && kb != null && AnyKeyPressed(kb, keys.NextPageKeys),
-                TotalEmotes = enablePageSwitching ? _config.Emotes.Length : Math.Min(_config.Emotes.Length, NrmEmoteConfig.PageSize),
-                PageSize = NrmEmoteConfig.PageSize,
+                TotalEmotes = enablePageSwitching ? _config.Emotes.Length : Math.Min(_config.Emotes.Length, pageSize),
+                PageSize = pageSize,
                 RawDeltaTime = Engine.RawDeltaTime
             };
 
             NrmWheelStepResult step = _state.Step(in wheelInput);
-            string[] pageEmotes = _config.GetPageEmotes(_state.PageIndex);
+            string[] pageEmotes = _config.GetPageEmotes(_state.PageIndex, pageSize);
 
             if (_wheel != null)
             {
+                _wheel.FreezeMode = freezePlayer;
                 _wheel.Emotes = pageEmotes;
                 _wheel.PageIndex = _state.PageIndex;
-                _wheel.TotalPages = enablePageSwitching ? _config.TotalPages : 1;
+                _wheel.TotalPages = enablePageSwitching ? _config.GetTotalPages(pageSize) : 1;
                 _wheel.Shown = _state.IsOpen;
                 _wheel.Selected = _state.Selected;
                 _wheel.Angle = _state.Angle;
+                _wheel.SyncFreezeAndTimeRate(level);
             }
 
             if (step.SendSlotIndex >= 0 && step.SendSlotIndex < pageEmotes.Length)
@@ -384,12 +400,12 @@ namespace NRM
 
         private void SendEmote(Player player, string emoteText)
         {
-            if (string.IsNullOrWhiteSpace(emoteText))
+            string trimmed = NrmEmoteConfig.RepairUnsafeEmote(emoteText);
+            if (string.IsNullOrWhiteSpace(trimmed))
             {
                 return;
             }
 
-            string trimmed = emoteText.Trim();
             CelesteNetClientContext ctx = CelesteNetClientModule.Instance?.Context;
             if (ctx?.Client?.IsReady == true)
             {
@@ -553,6 +569,45 @@ namespace NRM
             return false;
         }
 
+        private static bool IsExpandedConfirmPressed(MInput.KeyboardData kb, in NrmEffectiveKeys keys)
+        {
+            if (kb != null)
+            {
+                Keys[] candidates = { Keys.Enter, Keys.Space };
+                for (int i = 0; i < candidates.Length; i++)
+                {
+                    Keys k = candidates[i];
+                    if (kb.Pressed(k) && !IsKeyUsedByWheel(k, in keys))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            VirtualButton menuConfirm = Input.MenuConfirm;
+            if (menuConfirm != null && menuConfirm.Pressed)
+            {
+                List<Keys> boundKeys = menuConfirm.Binding?.Keyboard;
+                if (boundKeys == null ||
+                    (!BindingContainsAnyKey(boundKeys, keys.OpenKeys) &&
+                     !BindingContainsAnyKey(boundKeys, keys.CancelKeys) &&
+                     !BindingContainsAnyKey(boundKeys, keys.AllNavKeys)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsKeyUsedByWheel(Keys key, in NrmEffectiveKeys keys)
+        {
+            return ContainsKey(keys.OpenKeys, key) ||
+                   ContainsKey(keys.CancelKeys, key) ||
+                   ContainsKey(keys.AllNavKeys, key) ||
+                   ContainsKey(keys.AllPageKeys, key);
+        }
+
         private static void SuppressMovementAndActions(in NrmEffectiveKeys keys, bool enablePageSwitching)
         {
             if (Input.MoveX != null)
@@ -587,6 +642,8 @@ namespace NRM
             ConsumeButton(Input.CrouchDash);
             ConsumeButton(Input.Talk);
             ConsumeButton(Input.MenuCancel);
+            ConsumeButton(Input.MenuConfirm);
+            ConsumeButton(CelesteNetClientModule.Settings?.ButtonChat?.Button);
 
             ConsumeIfMapped(Input.Jump, in keys, suppressOpenKeys, suppressNavAndPageKeys, enablePageSwitching);
             ConsumeIfMapped(Input.Grab, in keys, suppressOpenKeys, suppressNavAndPageKeys, enablePageSwitching);

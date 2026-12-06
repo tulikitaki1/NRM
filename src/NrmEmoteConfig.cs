@@ -145,9 +145,20 @@ namespace NRM
 
         public const int PageSize = 8;
         public const int MaxEmotes = 256;
-        public const int CurrentEmoteCatalogVersion = 3;
+        public const int CurrentEmoteCatalogVersion = 4;
+        public static readonly int[] SupportedPageSizes = { 8, 12, 16 };
         private const string LogTag = "NRM";
         private static readonly TimeSpan HotReloadInterval = TimeSpan.FromSeconds(1);
+
+        private static readonly Dictionary<string, string> UnsafeEmoteReplacements =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["p:granny/creepA"] = "p:granny/creepA04 granny/creepA05 granny/creepA06 granny/creepA07 granny/creepA08 granny/creepA00 END",
+                ["p:granny/creepB"] = "p:granny/creepB04 granny/creepB05 granny/creepB06 granny/creepB07 granny/creepB08 granny/creepB00 END",
+                ["p:hug"] = "p:hug1 hug2 END",
+                ["p:final"] = "p:final1 final2 final3 final4 final5 END",
+                ["i:pico"] = "i:pico8"
+            };
 
         public static readonly Keys[] DefaultOpenKeys = { Keys.W, Keys.LeftShift, Keys.RightShift };
         public static readonly Keys[] DefaultCancelKeys = { Keys.X, Keys.S };
@@ -223,8 +234,8 @@ namespace NRM
             // Retratos faltantes: Granny
             "p:granny/normal",
             "p:granny/mock",
-            "p:granny/creepA",
-            "p:granny/creepB",
+            "p:granny/creepA04 granny/creepA05 granny/creepA06 granny/creepA07 granny/creepA08 granny/creepA00 END",
+            "p:granny/creepB04 granny/creepB05 granny/creepB06 granny/creepB07 granny/creepB08 granny/creepB00 END",
 
             // Retratos faltantes: Oshiro
             "p:oshiro/normal",
@@ -245,8 +256,8 @@ namespace NRM
             "p:selfie",
             "p:selfieCampfire",
             "p:selfieGondola",
-            "p:hug",
-            "p:final",
+            "p:hug1 hug2 END",
+            "p:final1 final2 final3 final4 final5 END",
 
             // Iconos GUI faltantes
             "i:collectables/heartgem/1/spin",
@@ -258,7 +269,7 @@ namespace NRM
             "i:feather/feather",
             "i:assistmode",
             "i:cs_variantmode",
-            "i:pico",
+            "i:pico8",
             "i:save/saveIcon",
             "i:emoji/celestenet_idle",
             "i:emoji/celestenet_warning",
@@ -775,7 +786,7 @@ namespace NRM
             {
                 for (int i = 0; i < current.Count; i++)
                 {
-                    string clean = current[i]?.Trim();
+                    string clean = RepairUnsafeEmote(current[i]);
                     if (!string.IsNullOrEmpty(clean) && merged.Count < MaxEmotes && seen.Add(clean))
                     {
                         merged.Add(clean);
@@ -792,7 +803,7 @@ namespace NRM
                         break;
                     }
 
-                    string clean = incoming[i]?.Trim();
+                    string clean = RepairUnsafeEmote(incoming[i]);
                     if (!string.IsNullOrEmpty(clean) && seen.Add(clean))
                     {
                         merged.Add(clean);
@@ -802,6 +813,59 @@ namespace NRM
             }
 
             return merged.ToArray();
+        }
+
+        /// <summary>
+        /// Corrige rutas de emotes con huecos de fotogramas que corrompen la caché del atlas en Celeste.
+        /// </summary>
+        public static string RepairUnsafeEmote(string emote)
+        {
+            string clean = emote?.Trim();
+            if (string.IsNullOrEmpty(clean))
+            {
+                return clean;
+            }
+
+            return UnsafeEmoteReplacements.TryGetValue(clean, out string replacement)
+                ? replacement
+                : clean;
+        }
+
+        /// <summary>
+        /// Repara una lista completa de emotes evitando duplicados tras normalizar rutas inseguras.
+        /// </summary>
+        public static string[] RepairUnsafeEmotes(IReadOnlyList<string> emotes, out int repairedCount)
+        {
+            repairedCount = 0;
+            if (emotes == null || emotes.Count == 0)
+            {
+                return Array.Empty<string>();
+            }
+
+            var result = new List<string>(Math.Min(emotes.Count, MaxEmotes));
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+
+            for (int i = 0; i < emotes.Count && result.Count < MaxEmotes; i++)
+            {
+                string original = emotes[i]?.Trim();
+                if (string.IsNullOrEmpty(original))
+                {
+                    continue;
+                }
+
+                string repaired = RepairUnsafeEmote(original);
+                if (!string.Equals(original, repaired, StringComparison.Ordinal))
+                {
+                    repairedCount++;
+                }
+
+                if (seen.Add(repaired))
+                {
+                    result.Add(repaired);
+                }
+            }
+
+            return result.ToArray();
         }
 
         /// <summary>
@@ -818,7 +882,7 @@ namespace NRM
             {
                 for (int i = 0; i < current.Count; i++)
                 {
-                    string clean = current[i]?.Trim();
+                    string clean = RepairUnsafeEmote(current[i]);
                     if (string.IsNullOrEmpty(clean) || merged.Count >= MaxEmotes)
                     {
                         continue;
@@ -841,7 +905,7 @@ namespace NRM
                         break;
                     }
 
-                    string clean = catalog[i]?.Trim();
+                    string clean = RepairUnsafeEmote(catalog[i]);
                     if (string.IsNullOrEmpty(clean))
                     {
                         continue;
@@ -1041,7 +1105,7 @@ namespace NRM
             var list = new List<string>(Math.Min(emotes.Count, MaxEmotes));
             for (int i = 0; i < emotes.Count && list.Count < MaxEmotes; i++)
             {
-                string clean = emotes[i]?.Trim();
+                string clean = RepairUnsafeEmote(emotes[i]);
                 if (!string.IsNullOrEmpty(clean))
                 {
                     list.Add(clean);
@@ -1049,6 +1113,33 @@ namespace NRM
             }
 
             return list.ToArray();
+        }
+
+        /// <summary>
+        /// Normaliza la cantidad de casillas por pestaña a uno de los valores soportados (8, 12 o 16).
+        /// </summary>
+        public static int SanitizePageSize(int pageSize)
+        {
+            if (pageSize >= 14)
+            {
+                return 16;
+            }
+
+            if (pageSize >= 10)
+            {
+                return 12;
+            }
+
+            return PageSize;
+        }
+
+        /// <summary>
+        /// Devuelve la cantidad total de pestañas para el tamaño de página indicado.
+        /// </summary>
+        public int GetTotalPages(int pageSize)
+        {
+            int effectiveSize = SanitizePageSize(pageSize);
+            return Math.Max(1, (Emotes.Length + effectiveSize - 1) / effectiveSize);
         }
 
         /// <summary>
@@ -1088,19 +1179,28 @@ namespace NRM
         }
 
         /// <summary>
-        /// Devuelve los emotes correspondientes a la página indicada (máximo 8 por página).
+        /// Devuelve los emotes correspondientes a la página indicada (8 casillas por página).
         /// </summary>
         public string[] GetPageEmotes(int pageIndex)
+        {
+            return GetPageEmotes(pageIndex, PageSize);
+        }
+
+        /// <summary>
+        /// Devuelve los emotes correspondientes a la página y tamaño de casillas indicados (8, 12 o 16).
+        /// </summary>
+        public string[] GetPageEmotes(int pageIndex, int pageSize)
         {
             if (Emotes.Length == 0)
             {
                 return Array.Empty<string>();
             }
 
-            int totalPages = TotalPages;
+            int effectiveSize = SanitizePageSize(pageSize);
+            int totalPages = GetTotalPages(effectiveSize);
             int normalizedPage = ((pageIndex % totalPages) + totalPages) % totalPages;
-            int start = normalizedPage * PageSize;
-            int count = Math.Min(PageSize, Emotes.Length - start);
+            int start = normalizedPage * effectiveSize;
+            int count = Math.Min(effectiveSize, Emotes.Length - start);
 
             var slice = new string[count];
             Array.Copy(Emotes, start, slice, 0, count);
@@ -1181,7 +1281,7 @@ namespace NRM
                     continue;
                 }
 
-                emotes.Add(trimmed);
+                emotes.Add(RepairUnsafeEmote(trimmed));
             }
 
             string[] finalEmotes = emotes.Count > 0 ? emotes.ToArray() : (string[])DefaultEmotes.Clone();

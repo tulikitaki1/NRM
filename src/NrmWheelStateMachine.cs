@@ -17,7 +17,12 @@ namespace NRM
         public bool DownDown;
         public bool LeftDown;
         public bool RightDown;
+        public bool UpPressed;
+        public bool DownPressed;
+        public bool LeftPressed;
+        public bool RightPressed;
         public bool CancelPressed;
+        public bool ConfirmPressed;
         public bool PrevPagePressed;
         public bool NextPagePressed;
         public int TotalEmotes;
@@ -40,11 +45,23 @@ namespace NRM
 
     /// <summary>
     /// Máquina de estados pura para abrir/cerrar la rueda, navegar con flechas
-    /// (incluyendo diagonales con gracia al soltar), cancelar y enviar al soltar flechas.
+    /// (incluyendo diagonales con gracia al soltar o giro ampliado de 12/16 casillas),
+    /// cancelar y enviar.
     /// </summary>
     public sealed class NrmWheelStateMachine
     {
         public const float DiagonalGraceDuration = 0.12f;
+        public const float ExpandedRepeatDelay = 0.22f;
+        public const float ExpandedRepeatInterval = 0.11f;
+
+        private enum ExpandedDirection
+        {
+            None = 0,
+            Right = 1,
+            Down = 2,
+            Left = 3,
+            Up = 4
+        }
 
         private bool _waitForWRelease;
         private bool _wasDiagonal;
@@ -52,6 +69,8 @@ namespace NRM
         private int _lastDiagonalDy;
         private int _lastDiagonalSlot = -1;
         private float _diagonalGraceTimer;
+        private ExpandedDirection _heldExpandedDir;
+        private float _expandedRepeatTimer;
 
         public bool IsOpen { get; private set; }
         public int Selected { get; private set; } = -1;
@@ -69,6 +88,7 @@ namespace NRM
             };
 
             int pageSize = input.PageSize > 0 ? input.PageSize : 8;
+            bool expandedMode = pageSize > 8;
             int totalPages = input.TotalEmotes > 0 ? Math.Max(1, (input.TotalEmotes + pageSize - 1) / pageSize) : 1;
             if (PageIndex < 0 || PageIndex >= totalPages)
             {
@@ -160,7 +180,7 @@ namespace NRM
                 return result;
             }
 
-            // Cambio de página con Q / E si hay más de 8 emotes configurados.
+            // Cambio de página si hay más de una pestaña.
             if (totalPages > 1)
             {
                 if (input.PrevPagePressed)
@@ -176,14 +196,33 @@ namespace NRM
             }
 
             int pageItemCount = GetPageItemCount(input.TotalEmotes, pageSize, PageIndex);
+            if (expandedMode)
+            {
+                StepExpandedNavigation(in input, pageItemCount, ref result);
+            }
+            else
+            {
+                StepClassic8WayNavigation(in input, pageItemCount, ref result);
+            }
+
+            result.ShouldSuppressPlayerInput = IsOpen;
+            return result;
+        }
+
+        private void StepClassic8WayNavigation(in NrmWheelInput input, int pageItemCount, ref NrmWheelStepResult result)
+        {
+            ClearExpandedHold();
+
             int dx = (input.RightDown ? 1 : 0) - (input.LeftDown ? 1 : 0);
             int dy = (input.DownDown ? 1 : 0) - (input.UpDown ? 1 : 0);
 
             if (pageItemCount <= 0)
             {
                 ResetSelection();
+                return;
             }
-            else if (dx != 0 || dy != 0)
+
+            if (dx != 0 || dy != 0)
             {
                 if (dx != 0 && dy != 0)
                 {
@@ -239,9 +278,123 @@ namespace NRM
 
                 ResetSelection();
             }
+        }
 
-            result.ShouldSuppressPlayerInput = IsOpen;
-            return result;
+        private void StepExpandedNavigation(in NrmWheelInput input, int pageItemCount, ref NrmWheelStepResult result)
+        {
+            ClearDiagonalGrace();
+
+            if (pageItemCount <= 0)
+            {
+                ResetSelection();
+                return;
+            }
+
+            if (Selected >= pageItemCount)
+            {
+                Selected = pageItemCount - 1;
+            }
+
+            ExpandedDirection triggerDir = ExpandedDirection.None;
+            if (input.RightPressed) triggerDir = ExpandedDirection.Right;
+            else if (input.LeftPressed) triggerDir = ExpandedDirection.Left;
+            else if (input.DownPressed) triggerDir = ExpandedDirection.Down;
+            else if (input.UpPressed) triggerDir = ExpandedDirection.Up;
+
+            ExpandedDirection heldDir = ResolveHeldExpandedDirection(in input);
+            if (triggerDir != ExpandedDirection.None)
+            {
+                _heldExpandedDir = triggerDir;
+                _expandedRepeatTimer = ExpandedRepeatDelay;
+            }
+            else if (heldDir != ExpandedDirection.None)
+            {
+                if (heldDir != _heldExpandedDir)
+                {
+                    _heldExpandedDir = heldDir;
+                    _expandedRepeatTimer = ExpandedRepeatDelay;
+                    triggerDir = heldDir;
+                }
+                else
+                {
+                    _expandedRepeatTimer -= MathF.Max(0f, input.RawDeltaTime);
+                    if (_expandedRepeatTimer <= 0f)
+                    {
+                        _expandedRepeatTimer += ExpandedRepeatInterval;
+                        if (_expandedRepeatTimer < 0f)
+                        {
+                            _expandedRepeatTimer = ExpandedRepeatInterval;
+                        }
+                        triggerDir = heldDir;
+                    }
+                }
+            }
+            else
+            {
+                ClearExpandedHold();
+            }
+
+            if (triggerDir != ExpandedDirection.None)
+            {
+                ApplyExpandedStep(triggerDir, pageItemCount);
+            }
+
+            if (input.Mode == WheelActivationMode.Toggle &&
+                input.ConfirmPressed &&
+                Selected >= 0 &&
+                Selected < pageItemCount)
+            {
+                result.SendSlotIndex = Selected;
+            }
+        }
+
+        private static ExpandedDirection ResolveHeldExpandedDirection(in NrmWheelInput input)
+        {
+            bool right = input.RightDown;
+            bool left = input.LeftDown;
+            bool down = input.DownDown;
+            bool up = input.UpDown;
+
+            if (right && !left) return ExpandedDirection.Right;
+            if (left && !right) return ExpandedDirection.Left;
+            if (down && !up) return ExpandedDirection.Down;
+            if (up && !down) return ExpandedDirection.Up;
+            return ExpandedDirection.None;
+        }
+
+        private void ApplyExpandedStep(ExpandedDirection dir, int pageItemCount)
+        {
+            if (Selected < 0)
+            {
+                int initialSlot = dir switch
+                {
+                    ExpandedDirection.Right => 0,
+                    ExpandedDirection.Down => pageItemCount / 4,
+                    ExpandedDirection.Left => pageItemCount / 2,
+                    ExpandedDirection.Up => (3 * pageItemCount) / 4,
+                    _ => 0
+                };
+                Selected = Math.Clamp(initialSlot, 0, pageItemCount - 1);
+            }
+            else if (pageItemCount > 1)
+            {
+                int quarterStep = Math.Max(2, pageItemCount / 4);
+                int delta = dir switch
+                {
+                    ExpandedDirection.Right => 1,
+                    ExpandedDirection.Left => -1,
+                    ExpandedDirection.Down => quarterStep,
+                    ExpandedDirection.Up => -quarterStep,
+                    _ => 0
+                };
+                Selected = ((Selected + delta) % pageItemCount + pageItemCount) % pageItemCount;
+            }
+            else
+            {
+                Selected = 0;
+            }
+
+            Angle = pageItemCount > 0 ? (float)Selected / pageItemCount * 2f * MathF.PI : 0f;
         }
 
         /// <summary>
@@ -312,6 +465,7 @@ namespace NRM
             Selected = -1;
             Angle = 0f;
             ClearDiagonalGrace();
+            ClearExpandedHold();
         }
 
         private void ClearDiagonalGrace()
@@ -321,6 +475,12 @@ namespace NRM
             _lastDiagonalDy = 0;
             _lastDiagonalSlot = -1;
             _diagonalGraceTimer = 0f;
+        }
+
+        private void ClearExpandedHold()
+        {
+            _heldExpandedDir = ExpandedDirection.None;
+            _expandedRepeatTimer = 0f;
         }
     }
 }

@@ -17,7 +17,16 @@ MODOPTIONS_NRM_NAV_WASD=WASD
 MODOPTIONS_NRM_NAV_CUSTOM=Custom
 
 MODOPTIONS_NRM_ENABLE_PAGE_SWITCH=Switch Between Tabs
-MODOPTIONS_NRM_ENABLE_PAGE_SWITCH_SUB=Lets you switch pages when there are more than 8 emotes.{n}Uses Q and E by default (customizable).
+MODOPTIONS_NRM_ENABLE_PAGE_SWITCH_SUB=Lets you switch pages when there is more than one tab.{n}Uses Q and E by default (customizable).
+
+MODOPTIONS_NRM_SLOTS_PER_PAGE=Slots per Tab
+MODOPTIONS_NRM_SLOTS_PER_PAGE_SUB=8 (Classic): 8-way aim and release.{n}12 or 16: Left/Right steps slots, Up/Down jumps quarters.
+MODOPTIONS_NRM_SLOTS_8=8 (Classic)
+MODOPTIONS_NRM_SLOTS_12=12
+MODOPTIONS_NRM_SLOTS_16=16
+
+MODOPTIONS_NRM_FREEZE_PLAYER=Freeze Player on Wheel Open
+MODOPTIONS_NRM_FREEZE_PLAYER_SUB=Freezes your character completely instead of slow motion.{n}Works just like opening CelesteNet chat with T.
 
 MODOPTIONS_NRM_AUTOCONNECT=Auto-Enable CelesteNet on Startup
 MODOPTIONS_NRM_AUTOCONNECT_SUB=Automatically turns on CelesteNet when starting the game.

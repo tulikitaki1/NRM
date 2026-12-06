@@ -368,12 +368,13 @@ namespace NRM
                 return;
             }
 
+            string[] repaired = NrmEmoteConfig.RepairUnsafeEmotes(EmoteConfig.Emotes, out int repairedCount);
             string[] merged = NrmEmoteConfig.MergeCatalogEmotes(
-                EmoteConfig.Emotes,
+                repaired,
                 NrmEmoteConfig.DefaultEmotes,
                 out int addedCount);
 
-            if (addedCount > 0)
+            if (repairedCount > 0 || addedCount > 0)
             {
                 EmoteConfig.SetEmotes(merged, persistToDisk: EmoteConfig.HasWritableDiskConfig);
             }

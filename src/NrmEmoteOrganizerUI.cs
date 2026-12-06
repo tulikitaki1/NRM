@@ -72,6 +72,11 @@ namespace NRM
             _wheelIndicator = GFX.Gui.Has("celestenet/iconwheel/indicator") ? GFX.Gui["celestenet/iconwheel/indicator"] : null;
         }
 
+        private static int GetActivePageSize()
+        {
+            return NrmEmoteConfig.SanitizePageSize(NrmModule.Settings?.WheelSlotsPerPage ?? NrmEmoteConfig.PageSize);
+        }
+
         public override void Update()
         {
             base.Update();
@@ -83,10 +88,11 @@ namespace NRM
             }
 
             string[] emotes = NrmModule.Instance?.EmoteConfig?.Emotes ?? Array.Empty<string>();
-            int totalPages = Math.Max(1, (emotes.Length + NrmEmoteConfig.PageSize - 1) / NrmEmoteConfig.PageSize);
+            int pageSize = GetActivePageSize();
+            int totalPages = Math.Max(1, (emotes.Length + pageSize - 1) / pageSize);
             _currentPage = Math.Clamp(_currentPage, 0, totalPages - 1);
 
-            int maxSlot = GetMaxSelectableSlot(emotes.Length, totalPages, _currentPage, _pickedIndex >= 0);
+            int maxSlot = GetMaxSelectableSlot(emotes.Length, totalPages, _currentPage, pageSize, _pickedIndex >= 0);
             _selectedSlot = Math.Clamp(_selectedSlot, 0, maxSlot);
 
             if (_inputDelay > 0f)
@@ -99,14 +105,14 @@ namespace NRM
             if (Input.MenuLeft.Pressed)
             {
                 _currentPage = (_currentPage - 1 + totalPages) % totalPages;
-                int newMax = GetMaxSelectableSlot(emotes.Length, totalPages, _currentPage, _pickedIndex >= 0);
+                int newMax = GetMaxSelectableSlot(emotes.Length, totalPages, _currentPage, pageSize, _pickedIndex >= 0);
                 _selectedSlot = Math.Clamp(_selectedSlot, 0, newMax);
                 Audio.Play(SFX.ui_main_button_toggle_off);
             }
             else if (Input.MenuRight.Pressed)
             {
                 _currentPage = (_currentPage + 1) % totalPages;
-                int newMax = GetMaxSelectableSlot(emotes.Length, totalPages, _currentPage, _pickedIndex >= 0);
+                int newMax = GetMaxSelectableSlot(emotes.Length, totalPages, _currentPage, pageSize, _pickedIndex >= 0);
                 _selectedSlot = Math.Clamp(_selectedSlot, 0, newMax);
                 Audio.Play(SFX.ui_main_button_toggle_on);
             }
@@ -124,7 +130,7 @@ namespace NRM
             }
             else if (Input.MenuConfirm.Pressed)
             {
-                HandleConfirm(emotes, totalPages);
+                HandleConfirm(emotes, pageSize);
             }
             else if (Input.MenuCancel.Pressed || Input.ESC.Pressed)
             {
@@ -148,7 +154,8 @@ namespace NRM
             base.Render();
 
             string[] emotes = NrmModule.Instance?.EmoteConfig?.Emotes ?? Array.Empty<string>();
-            int totalPages = Math.Max(1, (emotes.Length + NrmEmoteConfig.PageSize - 1) / NrmEmoteConfig.PageSize);
+            int pageSize = GetActivePageSize();
+            int totalPages = Math.Max(1, (emotes.Length + pageSize - 1) / pageSize);
             int currentPage = Math.Clamp(_currentPage, 0, totalPages - 1);
 
             Draw.Rect(-10f, -10f, 1940f, 1100f, Color.Black * 0.88f);
@@ -156,10 +163,10 @@ namespace NRM
             string title = "MODOPTIONS_NRM_ORG_TITLE".DialogCleanOrNull() ?? "ORGANIZAR EMOTES";
             ActiveFont.DrawOutline(title, new Vector2(960f, 58f), new Vector2(0.5f, 0.5f), Vector2.One * 1.1f, Color.White, 2f, Color.Black);
 
-            RenderTabBar(totalPages, currentPage);
-            RenderWheelPreview(emotes, totalPages, currentPage);
-            RenderSlotCards(emotes, totalPages, currentPage);
-            RenderCarryingBanner(emotes);
+            RenderTabBar(totalPages, currentPage, pageSize);
+            RenderWheelPreview(emotes, totalPages, currentPage, pageSize);
+            RenderSlotCards(emotes, totalPages, currentPage, pageSize);
+            RenderCarryingBanner(emotes, pageSize);
             RenderFooterHelp();
         }
 
@@ -175,7 +182,7 @@ namespace NRM
             base.SceneEnd(scene);
         }
 
-        private void HandleConfirm(string[] emotes, int totalPages)
+        private void HandleConfirm(string[] emotes, int pageSize)
         {
             if (emotes.Length == 0)
             {
@@ -183,7 +190,7 @@ namespace NRM
                 return;
             }
 
-            int globalIndex = (_currentPage * NrmEmoteConfig.PageSize) + _selectedSlot;
+            int globalIndex = (_currentPage * pageSize) + _selectedSlot;
 
             if (_pickedIndex < 0)
             {
@@ -206,9 +213,9 @@ namespace NRM
 
             if (landedIndex >= 0)
             {
-                int newTotalPages = Math.Max(1, (updated.Length + NrmEmoteConfig.PageSize - 1) / NrmEmoteConfig.PageSize);
-                _currentPage = Math.Clamp(landedIndex / NrmEmoteConfig.PageSize, 0, newTotalPages - 1);
-                _selectedSlot = Math.Clamp(landedIndex % NrmEmoteConfig.PageSize, 0, NrmEmoteConfig.PageSize - 1);
+                int newTotalPages = Math.Max(1, (updated.Length + pageSize - 1) / pageSize);
+                _currentPage = Math.Clamp(landedIndex / pageSize, 0, newTotalPages - 1);
+                _selectedSlot = Math.Clamp(landedIndex % pageSize, 0, pageSize - 1);
             }
 
             Audio.Play(SFX.ui_main_button_select);
@@ -245,7 +252,7 @@ namespace NRM
             endPage = startPage + clampedMax - 1;
         }
 
-        private void RenderTabBar(int totalPages, int currentPage)
+        private void RenderTabBar(int totalPages, int currentPage, int pageSize)
         {
             string tabPrefix = "MODOPTIONS_NRM_ORG_TAB".DialogCleanOrNull() ?? "Pestaña";
             const float pillWidth = 176f;
@@ -265,7 +272,7 @@ namespace NRM
             ActiveFont.DrawOutline(leftArrow, new Vector2(startX - 42f, y + pillHeight * 0.5f), new Vector2(1f, 0.5f), Vector2.One * 0.62f, Color.LightGray, 2f, Color.Black);
             ActiveFont.DrawOutline(rightArrow, new Vector2(startX + totalWidth + 42f, y + pillHeight * 0.5f), new Vector2(0f, 0.5f), Vector2.One * 0.62f, Color.LightGray, 2f, Color.Black);
 
-            int pickedPage = _pickedIndex >= 0 ? _pickedIndex / NrmEmoteConfig.PageSize : -1;
+            int pickedPage = _pickedIndex >= 0 ? _pickedIndex / pageSize : -1;
 
             for (int p = windowStart; p <= windowEnd; p++)
             {
@@ -304,14 +311,16 @@ namespace NRM
             }
         }
 
-        private void RenderWheelPreview(string[] emotes, int totalPages, int currentPage)
+        private void RenderWheelPreview(string[] emotes, int totalPages, int currentPage, int pageSize)
         {
             Vector2 center = new Vector2(490f, 545f);
-            const float wheelScale = 2.0f;
-            int pageStart = currentPage * NrmEmoteConfig.PageSize;
-            int pageCount = emotes.Length > pageStart ? Math.Min(NrmEmoteConfig.PageSize, emotes.Length - pageStart) : 0;
+            int pageStart = currentPage * pageSize;
+            int pageCount = emotes.Length > pageStart ? Math.Min(pageSize, emotes.Length - pageStart) : 0;
 
-            float radius = (_wheelBg != null ? _wheelBg.Width : 256f) * 0.5f * 0.75f * wheelScale;
+            float wheelScale = pageCount > 12 ? 2.22f : (pageCount > 8 ? 2.12f : 2.0f);
+            float ringFactor = pageCount > 8 ? 0.78f : 0.75f;
+            float iconBaseSize = pageCount > 12 ? 42f : (pageCount > 8 ? 52f : 66f);
+            float radius = (_wheelBg != null ? _wheelBg.Width : 256f) * 0.5f * ringFactor * wheelScale;
 
             if (_wheelBg != null)
             {
@@ -320,7 +329,7 @@ namespace NRM
 
             if (_wheelIndicator != null && _selectedSlot >= 0 && pageCount > 0)
             {
-                int indicatorDivisor = Math.Max(1, _selectedSlot < pageCount ? pageCount : NrmEmoteConfig.PageSize);
+                int indicatorDivisor = Math.Max(1, _selectedSlot < pageCount ? pageCount : pageSize);
                 float angle = (float)_selectedSlot / indicatorDivisor * 2f * MathF.PI;
                 _wheelIndicator.DrawCentered(center, Color.White, Vector2.One * wheelScale, angle);
             }
@@ -347,7 +356,7 @@ namespace NRM
                 DrawEmotePreview(
                     emote,
                     itemPos,
-                    66f * pulseScale,
+                    iconBaseSize * pulseScale,
                     (isSelected || isPicked) ? _animTime : 0f,
                     tint);
             }
@@ -363,22 +372,30 @@ namespace NRM
                 Color.Black);
         }
 
-        private void RenderSlotCards(string[] emotes, int totalPages, int currentPage)
+        private void RenderSlotCards(string[] emotes, int totalPages, int currentPage, int pageSize)
         {
-            const float cardX = 940f;
-            const float cardWidth = 860f;
+            const float panelX = 940f;
             const float startY = 190f;
             const float cardHeight = 76f;
             const float rowStep = 84f;
 
-            int pageStart = currentPage * NrmEmoteConfig.PageSize;
-            int pageCount = emotes.Length > pageStart ? Math.Min(NrmEmoteConfig.PageSize, emotes.Length - pageStart) : 0;
-            bool hasFreeSlotOnThisPage = _pickedIndex >= 0 && currentPage == totalPages - 1 && pageCount < NrmEmoteConfig.PageSize;
-            int rowsToRender = hasFreeSlotOnThisPage ? Math.Min(NrmEmoteConfig.PageSize, pageCount + 1) : NrmEmoteConfig.PageSize;
+            bool twoColumns = pageSize > 8;
+            float cardWidth = twoColumns ? 420f : 860f;
+            const float colGap = 20f;
+            int rowsPerCol = twoColumns ? (pageSize + 1) / 2 : pageSize;
+
+            int pageStart = currentPage * pageSize;
+            int pageCount = emotes.Length > pageStart ? Math.Min(pageSize, emotes.Length - pageStart) : 0;
+            bool hasFreeSlotOnThisPage = _pickedIndex >= 0 && currentPage == totalPages - 1 && pageCount < pageSize;
+            int rowsToRender = hasFreeSlotOnThisPage ? Math.Min(pageSize, pageCount + 1) : pageSize;
 
             for (int slot = 0; slot < rowsToRender; slot++)
             {
-                float y = startY + (slot * rowStep);
+                int col = twoColumns ? (slot / rowsPerCol) : 0;
+                int row = twoColumns ? (slot % rowsPerCol) : slot;
+                float cardX = panelX + col * (cardWidth + colGap);
+                float y = startY + (row * rowStep);
+
                 int globalIndex = pageStart + slot;
                 bool hasEmote = globalIndex < emotes.Length;
                 bool isFreeDropSlot = !hasEmote && hasFreeSlotOnThisPage && slot == pageCount;
@@ -395,35 +412,36 @@ namespace NRM
                 Draw.Rect(cardX, y, cardWidth, cardHeight, cardFill);
                 Draw.HollowRect(cardX, y, cardWidth, cardHeight, cardBorder);
 
-                string dirLabel = slot < SlotDirectionLabels.Length ? SlotDirectionLabels[slot] : (slot + 1).ToString();
+                string dirLabel = FormatSlotLabel(slot, pageSize);
                 Color dirColor = isPicked ? Color.Gold : (isSelected ? AccentYellow : (hasEmote || isFreeDropSlot ? Color.White : Color.Gray * 0.6f));
                 ActiveFont.DrawOutline(
                     dirLabel,
-                    new Vector2(cardX + 22f, y + cardHeight * 0.5f),
+                    new Vector2(cardX + (twoColumns ? 16f : 22f), y + cardHeight * 0.5f),
                     new Vector2(0f, 0.5f),
-                    Vector2.One * 0.54f,
+                    Vector2.One * (twoColumns ? 0.46f : 0.54f),
                     dirColor,
                     2f,
                     Color.Black);
 
-                const float boxSize = 62f;
-                float boxX = cardX + 205f;
+                float boxSize = twoColumns ? 56f : 62f;
+                float boxX = cardX + (twoColumns ? 116f : 205f);
                 float boxY = y + (cardHeight - boxSize) * 0.5f;
                 Vector2 boxCenter = new Vector2(boxX + boxSize * 0.5f, boxY + boxSize * 0.5f);
 
                 if (hasEmote)
                 {
-                    string emote = emotes[globalIndex];
+                    string emote = NrmEmoteConfig.RepairUnsafeEmote(emotes[globalIndex]);
                     if (GhostEmote.IsIcon(emote))
                     {
                         Draw.Rect(boxX, boxY, boxSize, boxSize, Color.Black * 0.45f);
                         Draw.HollowRect(boxX, boxY, boxSize, boxSize, isPicked ? Color.Gold * 0.8f : Color.White * 0.2f);
-                        DrawEmotePreview(emote, boxCenter, 54f, (isSelected || isPicked) ? _animTime : 0f, Color.White);
+                        DrawEmotePreview(emote, boxCenter, twoColumns ? 48f : 54f, (isSelected || isPicked) ? _animTime : 0f, Color.White);
                     }
                     else
                     {
                         Vector2 textSize = CelesteNetClientFont.Measure(emote);
-                        float textScale = textSize.X > 0f ? Math.Min(0.38f, 340f / textSize.X) : 0.38f;
+                        float maxTextWidth = twoColumns ? 170f : 340f;
+                        float textScale = textSize.X > 0f ? Math.Min(twoColumns ? 0.34f : 0.38f, maxTextWidth / textSize.X) : 0.34f;
                         CelesteNetClientFont.DrawOutline(
                             emote,
                             new Vector2(boxX + 6f, boxCenter.Y),
@@ -439,10 +457,10 @@ namespace NRM
                     Draw.Rect(boxX, boxY, boxSize, boxSize, Color.Black * 0.35f);
                     Draw.HollowRect(boxX, boxY, boxSize, boxSize, isSelected ? AccentGreen : Color.White * 0.25f);
                     ActiveFont.DrawOutline(
-                        "(Espacio libre)",
-                        new Vector2(boxX + boxSize + 18f, boxCenter.Y),
+                        twoColumns ? "(Libre)" : "(Espacio libre)",
+                        new Vector2(boxX + boxSize + 14f, boxCenter.Y),
                         new Vector2(0f, 0.5f),
-                        Vector2.One * 0.46f,
+                        Vector2.One * (twoColumns ? 0.40f : 0.46f),
                         isSelected ? AccentYellow : Color.LightGray * 0.7f,
                         2f,
                         Color.Black);
@@ -452,24 +470,24 @@ namespace NRM
                 Color hintColor = Color.LightGray;
                 if (isPicked)
                 {
-                    hintText = "[MOVIENDO]";
+                    hintText = twoColumns ? "[MOV]" : "[MOVIENDO]";
                     hintColor = Color.Gold;
                 }
                 else if (isSelected)
                 {
                     if (_pickedIndex < 0 && hasEmote)
                     {
-                        hintText = "Confirmar: mover";
+                        hintText = twoColumns ? "Mover" : "Confirmar: mover";
                         hintColor = AccentGreen;
                     }
                     else if (_pickedIndex >= 0 && hasEmote)
                     {
-                        hintText = "Confirmar: intercambiar";
+                        hintText = twoColumns ? "Cambiar" : "Confirmar: intercambiar";
                         hintColor = AccentYellow;
                     }
                     else if (_pickedIndex >= 0 && isFreeDropSlot)
                     {
-                        hintText = "Confirmar: colocar aquí";
+                        hintText = twoColumns ? "Colocar" : "Confirmar: colocar aquí";
                         hintColor = AccentGreen;
                     }
                 }
@@ -478,9 +496,9 @@ namespace NRM
                 {
                     ActiveFont.DrawOutline(
                         hintText,
-                        new Vector2(cardX + cardWidth - 22f, y + cardHeight * 0.5f),
+                        new Vector2(cardX + cardWidth - (twoColumns ? 16f : 22f), y + cardHeight * 0.5f),
                         new Vector2(1f, 0.5f),
-                        Vector2.One * 0.48f,
+                        Vector2.One * (twoColumns ? 0.42f : 0.48f),
                         hintColor,
                         2f,
                         Color.Black);
@@ -488,7 +506,21 @@ namespace NRM
             }
         }
 
-        private void RenderCarryingBanner(string[] emotes)
+        private static string FormatSlotLabel(int slot, int pageSize)
+        {
+            if (pageSize <= 8)
+            {
+                return slot < SlotDirectionLabels.Length ? SlotDirectionLabels[slot] : (slot + 1).ToString();
+            }
+
+            if (slot == 0) return "#1 Der";
+            if (slot == pageSize / 4) return $"#{slot + 1} Abj";
+            if (slot == pageSize / 2) return $"#{slot + 1} Izq";
+            if (slot == (3 * pageSize) / 4) return $"#{slot + 1} Arr";
+            return $"#{slot + 1}";
+        }
+
+        private void RenderCarryingBanner(string[] emotes, int pageSize)
         {
             if (_pickedIndex < 0 || _pickedIndex >= emotes.Length)
             {
@@ -503,8 +535,8 @@ namespace NRM
             Draw.Rect(bannerX, bannerY, bannerW, bannerH, Color.Black * 0.85f);
             Draw.HollowRect(bannerX, bannerY, bannerW, bannerH, Color.Gold);
 
-            int sourcePage = (_pickedIndex / NrmEmoteConfig.PageSize) + 1;
-            int sourceSlot = (_pickedIndex % NrmEmoteConfig.PageSize) + 1;
+            int sourcePage = (_pickedIndex / pageSize) + 1;
+            int sourceSlot = (_pickedIndex % pageSize) + 1;
 
             ActiveFont.DrawOutline(
                 $"Moviendo (#{sourceSlot}, Pestaña {sourcePage}):",
@@ -547,14 +579,15 @@ namespace NRM
             Color tint,
             bool leftAlignedText = false)
         {
-            if (string.IsNullOrWhiteSpace(emote))
+            string safeEmote = NrmEmoteConfig.RepairUnsafeEmote(emote);
+            if (string.IsNullOrWhiteSpace(safeEmote))
             {
                 return;
             }
 
-            if (GhostEmote.IsIcon(emote))
+            if (GhostEmote.IsIcon(safeEmote))
             {
-                MTexture icon = GhostEmote.GetIcon(emote, animTime);
+                MTexture icon = GhostEmote.GetIcon(safeEmote, animTime);
                 if (icon != null)
                 {
                     float maxDim = Math.Max(1f, Math.Max(icon.Width, icon.Height));
@@ -564,13 +597,13 @@ namespace NRM
                 }
             }
 
-            Vector2 textSize = CelesteNetClientFont.Measure(emote);
+            Vector2 textSize = CelesteNetClientFont.Measure(safeEmote);
             float maxTextDim = Math.Max(1f, Math.Max(textSize.X, textSize.Y));
             float textScale = Math.Min(0.46f, targetSize / maxTextDim);
             Vector2 justify = leftAlignedText ? new Vector2(0f, 0.5f) : new Vector2(0.5f, 0.5f);
 
             CelesteNetClientFont.DrawOutline(
-                emote,
+                safeEmote,
                 position,
                 justify,
                 Vector2.One * textScale,
@@ -579,14 +612,14 @@ namespace NRM
                 Color.Black);
         }
 
-        private static int GetMaxSelectableSlot(int totalEmotes, int totalPages, int currentPage, bool isCarrying)
+        private static int GetMaxSelectableSlot(int totalEmotes, int totalPages, int currentPage, int pageSize, bool isCarrying)
         {
-            int pageStart = currentPage * NrmEmoteConfig.PageSize;
-            int pageCount = totalEmotes > pageStart ? Math.Min(NrmEmoteConfig.PageSize, totalEmotes - pageStart) : 0;
+            int pageStart = currentPage * pageSize;
+            int pageCount = totalEmotes > pageStart ? Math.Min(pageSize, totalEmotes - pageStart) : 0;
 
-            if (isCarrying && currentPage == totalPages - 1 && pageCount < NrmEmoteConfig.PageSize)
+            if (isCarrying && currentPage == totalPages - 1 && pageCount < pageSize)
             {
-                return Math.Min(NrmEmoteConfig.PageSize - 1, pageCount);
+                return Math.Min(pageSize - 1, pageCount);
             }
 
             return Math.Max(0, pageCount - 1);

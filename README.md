@@ -4,7 +4,9 @@ Mod para **Celeste (Everest + CelesteNet)** que lleva la rueda de emotes de Cele
 
 ## Funciones principales
 
-- **Rueda de emotes en teclado**: mantén `W` o `Shift` (o modo *Presionar tecla*) para abrir la rueda, selecciona con **Flechas**, **WASD** o teclas **Personalizadas** (incluyendo diagonales) y suelta para enviar.
+- **Rueda de emotes en teclado**: mantén `W` o `Shift` (o modo *Presionar tecla*) para abrir la rueda, selecciona con **Flechas**, **WASD** o teclas **Personalizadas** y suelta para enviar.
+- **Casillas por pestaña (`8 / 12 / 16`)**: configurable desde *Mod Options*; en `12` o `16` casillas, usa Izquierda/Derecha para girar paso a paso y Arriba/Abajo para saltos rápidos.
+- **Modo Congelar personaje**: opción en *Mod Options* para congelar al personaje en su sitio al abrir la rueda (como abrir el chat con `T`) en vez de usar cámara lenta.
 - **Organizar emotes en caliente** (*Mod Options -> Organizar emotes de la rueda*): mueve cualquier emote de posición o de pestaña en vivo sin reiniciar; todo se guarda en `emotes.txt` y en `Saves/modsettings-NRM.celeste`.
 - **Copiar emotes en silencio (`/pr <jugador>`)**:
   - Escribe `/pr <nombre>` (o `/nr` / `/nrm`) en el chat de CelesteNet, o usa *Mod Options -> Copiar emotes de jugador*.
@@ -18,7 +20,7 @@ Mod para **Celeste (Everest + CelesteNet)** que lleva la rueda de emotes de Cele
 2. Sube el contenido de esta carpeta `Mods/NRM/` al repositorio:
    ```powershell
    git add .
-   git commit -m "Release v1.3.0"
+   git commit -m "Release v1.4.0"
    git push -u origin main
    ```
 3. Ejecuta el generador de release (si aún no generaste los archivos):
@@ -29,7 +31,7 @@ Mod para **Celeste (Everest + CelesteNet)** que lleva la rueda de emotes de Cele
    - `NRM.zip`
    - `update.yaml`
 4. En GitHub (`tulikitaki1/NRM`), entra a **Releases -> Draft a new release** (o usa `gh release create`):
-   - **Tag**: `v1.3.0` (debe coincidir exactamente con `Version` en `everest.yaml` y la URL en `update.yaml`).
+   - **Tag**: `v1.4.0` (debe coincidir exactamente con `Version` en `everest.yaml` y la URL en `update.yaml`).
    - **Adjunta los dos archivos** (`NRM.zip` y `update.yaml`) desde `NRM_GitHub_Release/`.
    - Pulsa **Publish release** (marcado como *Latest*).
-5. En futuras actualizaciones: sube `Version:` en `everest.yaml` (ej. `1.4.0`), ejecuta `.\tools\Build-Release.ps1` y crea el Release `v1.4.0` adjuntando los nuevos `NRM.zip` y `update.yaml`. Everest detectará y actualizará NRM automáticamente al lanzar Celeste.
+5. En futuras actualizaciones: sube `Version:` en `everest.yaml` (ej. `1.5.0`), ejecuta `.\tools\Build-Release.ps1` y crea el Release `v1.5.0` adjuntando los nuevos `NRM.zip` y `update.yaml`. Everest detectará y actualizará NRM automáticamente al lanzar Celeste.

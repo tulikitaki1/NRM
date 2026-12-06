@@ -17,7 +17,16 @@ MODOPTIONS_NRM_NAV_WASD=WASD
 MODOPTIONS_NRM_NAV_CUSTOM=Personalizado
 
 MODOPTIONS_NRM_ENABLE_PAGE_SWITCH=Cambiar entre pestañas
-MODOPTIONS_NRM_ENABLE_PAGE_SWITCH_SUB=Permite cambiar de página si hay más de 8 emotes.{n}Usa Q y E por defecto (personalizables).
+MODOPTIONS_NRM_ENABLE_PAGE_SWITCH_SUB=Permite cambiar de página si hay más de una pestaña.{n}Usa Q y E por defecto (personalizables).
+
+MODOPTIONS_NRM_SLOTS_PER_PAGE=Casillas por pestaña
+MODOPTIONS_NRM_SLOTS_PER_PAGE_SUB=8 (Clásico): apunta con 8 direcciones y suelta.{n}12 o 16: gira con Izq/Der, salta con Arr/Ab y suelta o Confirma.
+MODOPTIONS_NRM_SLOTS_8=8 (Clásico)
+MODOPTIONS_NRM_SLOTS_12=12
+MODOPTIONS_NRM_SLOTS_16=16
+
+MODOPTIONS_NRM_FREEZE_PLAYER=Congelar personaje con rueda
+MODOPTIONS_NRM_FREEZE_PLAYER_SUB=En lugar de cámara lenta, congela al jugador en su sitio.{n}Funciona igual que al abrir el chat con la tecla T.
 
 MODOPTIONS_NRM_AUTOCONNECT=Activar CelesteNet al iniciar
 MODOPTIONS_NRM_AUTOCONNECT_SUB=Conecta CelesteNet automáticamente al abrir el juego.

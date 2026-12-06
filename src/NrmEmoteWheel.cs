@@ -13,18 +13,37 @@ namespace NRM
     /// </summary>
     public sealed class NrmEmoteWheel : Entity
     {
+        private sealed class NrmFreezeOverlay : Overlay
+        {
+            public override void Update()
+            {
+            }
+
+            public override void Render()
+            {
+            }
+        }
+
         public Entity Tracking;
         public float Alpha = 1f;
         private float time;
 
         public bool Shown;
+        public bool FreezeMode;
         private bool popupShown;
         private float popupTime = 100f;
 
         private bool timeRateSet;
+        private bool _isFreezingScene;
+        private bool _sceneWasPaused;
+        private Level _frozenLevel;
+        private readonly NrmFreezeOverlay _freezeOverlay = new NrmFreezeOverlay();
         public readonly HashSet<string> TimeRateSkip = new HashSet<string>();
         public float TimeSkipForcedDelay = -1f;
         public bool ForceSetTimeRate;
+
+        public bool IsFreezingScene => _isFreezingScene;
+        public bool IsOwnOverlay(Overlay overlay) => overlay != null && ReferenceEquals(overlay, _freezeOverlay);
 
         public float Angle;
         public int Selected = -1;
@@ -46,7 +65,7 @@ namespace NRM
             : base(Vector2.Zero)
         {
             Tracking = tracking;
-            Tag = TagsExt.SubHUD;
+            Tag = TagsExt.SubHUD | Tags.PauseUpdate;
             Depth = -1;
 
             BG = GFX.Gui.Has("celestenet/iconwheel/bg") ? GFX.Gui["celestenet/iconwheel/bg"] : null;
@@ -70,21 +89,7 @@ namespace NRM
                 TimeSkipForcedDelay -= Engine.RawDeltaTime;
             }
 
-#pragma warning disable CS0618 // Mismo comportamiento de ralentización que GhostEmoteWheel de CelesteNet
-            if (Engine.TimeRate > 0.05f && (TimeRateSkip.Count == 0 || ForceSetTimeRate))
-            {
-                if (Shown && !timeRateSet)
-                {
-                    Engine.TimeRate = 0.25f;
-                    timeRateSet = true;
-                }
-                else if (!Shown && timeRateSet)
-                {
-                    Engine.TimeRate = 1f;
-                    timeRateSet = false;
-                }
-            }
-#pragma warning restore CS0618
+            SyncFreezeAndTimeRate(Engine.Scene as Level);
 
             base.Update();
 
@@ -93,6 +98,42 @@ namespace NRM
                 RestoreTimeRate();
                 RemoveSelf();
             }
+        }
+
+        public void SyncFreezeAndTimeRate(Level level)
+        {
+            if (!Shown)
+            {
+                RestoreTimeRate();
+                return;
+            }
+
+            if (FreezeMode)
+            {
+                RestoreSlowMotionOnly();
+                if (!_isFreezingScene && level != null && level.Overlay == null)
+                {
+                    _sceneWasPaused = level.Paused;
+                    level.Paused = true;
+                    level.Overlay = _freezeOverlay;
+                    _frozenLevel = level;
+                    _isFreezingScene = true;
+                }
+                return;
+            }
+
+            RestoreFreeze();
+
+#pragma warning disable CS0618 // Mismo comportamiento de ralentización que GhostEmoteWheel de CelesteNet
+            if (Engine.TimeRate > 0.05f && (TimeRateSkip.Count == 0 || ForceSetTimeRate))
+            {
+                if (!timeRateSet)
+                {
+                    Engine.TimeRate = 0.25f;
+                    timeRateSet = true;
+                }
+            }
+#pragma warning restore CS0618
         }
 
         public override void Removed(Scene scene)
@@ -109,6 +150,12 @@ namespace NRM
 
         public void RestoreTimeRate()
         {
+            RestoreFreeze();
+            RestoreSlowMotionOnly();
+        }
+
+        private void RestoreSlowMotionOnly()
+        {
             if (timeRateSet)
             {
 #pragma warning disable CS0618
@@ -116,6 +163,27 @@ namespace NRM
 #pragma warning restore CS0618
                 timeRateSet = false;
             }
+        }
+
+        private void RestoreFreeze()
+        {
+            if (!_isFreezingScene)
+            {
+                return;
+            }
+
+            Level target = _frozenLevel ?? (Engine.Scene as Level);
+            if (target != null)
+            {
+                target.Paused = _sceneWasPaused;
+                if (ReferenceEquals(target.Overlay, _freezeOverlay))
+                {
+                    target.Overlay = null;
+                }
+            }
+
+            _frozenLevel = null;
+            _isFreezingScene = false;
         }
 
         public override void Render()
@@ -191,10 +259,15 @@ namespace NRM
                 return;
             }
 
-            float scale = popupScale * CelesteNetClientUtils.GetScreenScale(level);
-            float radius = BG.Width * 0.5f * 0.75f * scale;
+            int count = emotes.Count;
+            float wheelSizeMult = count <= 8 ? 1.0f : (count <= 12 ? 1.24f : 1.44f);
+            float ringFactor = count <= 8 ? 0.75f : (count <= 12 ? 0.78f : 0.80f);
+            float iconFactor = count <= 8 ? 0.24f : (count <= 12 ? 0.19f : 0.155f);
 
-            CelesteNetClientUtils.GetClampedScreenPos(Tracking.Position, level, out Vector2 center, radius, radius, 0f, -8f);
+            float scale = popupScale * wheelSizeMult * CelesteNetClientUtils.GetScreenScale(level);
+            float radius = BG.Width * 0.5f * ringFactor * scale;
+
+            CelesteNetClientUtils.GetClampedScreenPos(Tracking.Position, level, out Vector2 center, radius * 1.15f, radius * 1.15f, 0f, -8f);
 
             Color wheelTint = Color.White * alpha * alpha * alpha;
             BG.DrawCentered(center, wheelTint, Vector2.One * scale);
@@ -208,7 +281,6 @@ namespace NRM
                 - 0.2f * Calc.Clamp(Ease.CubeOut(selectedTime / 0.1f), 0f, 1f)
                 + (float)Math.Sin(time * 1.8f) * 0.05f;
 
-            int count = emotes.Count;
             for (int i = 0; i < count; i++)
             {
                 if (Line != null && count > 1)
@@ -217,7 +289,7 @@ namespace NRM
                     Line.DrawCentered(center, wheelTint, Vector2.One * scale, lineAngle);
                 }
 
-                string emote = emotes[i];
+                string emote = NrmEmoteConfig.RepairUnsafeEmote(emotes[i]);
                 if (string.IsNullOrEmpty(emote))
                 {
                     continue;
@@ -237,7 +309,7 @@ namespace NRM
                     }
 
                     Vector2 iconSize = new Vector2(icon.Width, icon.Height);
-                    float iconScale = GhostEmote.Size / Math.Max(iconSize.X, iconSize.Y) * 0.24f * scale;
+                    float iconScale = GhostEmote.Size / Math.Max(iconSize.X, iconSize.Y) * iconFactor * scale;
                     float iconAlpha = !isSelected
                         ? 0.7f
                         : (Calc.BetweenInterval(selectedTime, 0.1f) ? 0.9f : 1f);
@@ -257,7 +329,7 @@ namespace NRM
                         continue;
                     }
 
-                    float textScale = GhostEmote.Size / maxDim * 0.24f * scale;
+                    float textScale = GhostEmote.Size / maxDim * iconFactor * scale;
                     Color textColor = !isSelected
                         ? Color.LightSlateGray
                         : (Calc.BetweenInterval(selectedTime, 0.1f) ? TextSelectColorA : TextSelectColorB);

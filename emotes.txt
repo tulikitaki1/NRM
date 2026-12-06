@@ -115,8 +115,8 @@ p:theo/worried
 # Retratos faltantes: Granny
 p:granny/normal
 p:granny/mock
-p:granny/creepA
-p:granny/creepB
+p:granny/creepA04 granny/creepA05 granny/creepA06 granny/creepA07 granny/creepA08 granny/creepA00 END
+p:granny/creepB04 granny/creepB05 granny/creepB06 granny/creepB07 granny/creepB08 granny/creepB00 END
 
 # Retratos faltantes: Oshiro
 p:oshiro/normal
@@ -137,8 +137,8 @@ p:exph/normal
 p:selfie
 p:selfieCampfire
 p:selfieGondola
-p:hug
-p:final
+p:hug1 hug2 END
+p:final1 final2 final3 final4 final5 END
 
 # Iconos GUI faltantes
 i:collectables/heartgem/1/spin
@@ -150,7 +150,7 @@ i:collectables/skullRed
 i:feather/feather
 i:assistmode
 i:cs_variantmode
-i:pico
+i:pico8
 i:save/saveIcon
 i:emoji/celestenet_idle
 i:emoji/celestenet_warning
