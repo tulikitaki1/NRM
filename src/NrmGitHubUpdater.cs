@@ -86,7 +86,7 @@ namespace NRM.Updater
                     {
                         Timeout = TimeSpan.FromSeconds(10)
                     };
-                    client.DefaultRequestHeaders.UserAgent.ParseAdd("NRM-Updater/1.4.0");
+                    client.DefaultRequestHeaders.UserAgent.ParseAdd("NRM-Updater/1.5.0");
 
                     string yaml = client.GetStringAsync(urls[i]).GetAwaiter().GetResult();
                     if (ApplyManifestYaml(updates, yaml))

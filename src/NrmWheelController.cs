@@ -25,6 +25,8 @@ namespace NRM
         public readonly Keys[] NavRightKeys;
         public readonly Keys[] PrevPageKeys;
         public readonly Keys[] NextPageKeys;
+        public readonly Keys[] SpamEmoteKeys;
+        public readonly Keys[] RainbowEmoteKeys;
         public readonly Keys[] AllNavKeys;
         public readonly Keys[] AllPageKeys;
 
@@ -39,6 +41,35 @@ namespace NRM
             Keys[] nextPageKeys,
             Keys[] allNavKeys,
             Keys[] allPageKeys)
+            : this(
+                openKeys,
+                cancelKeys,
+                navUpKeys,
+                navDownKeys,
+                navLeftKeys,
+                navRightKeys,
+                prevPageKeys,
+                nextPageKeys,
+                NrmEmoteConfig.DefaultSpamEmoteKeys,
+                NrmEmoteConfig.DefaultRainbowEmoteKeys,
+                allNavKeys,
+                allPageKeys)
+        {
+        }
+
+        public NrmEffectiveKeys(
+            Keys[] openKeys,
+            Keys[] cancelKeys,
+            Keys[] navUpKeys,
+            Keys[] navDownKeys,
+            Keys[] navLeftKeys,
+            Keys[] navRightKeys,
+            Keys[] prevPageKeys,
+            Keys[] nextPageKeys,
+            Keys[] spamEmoteKeys,
+            Keys[] rainbowEmoteKeys,
+            Keys[] allNavKeys,
+            Keys[] allPageKeys)
         {
             OpenKeys = openKeys;
             CancelKeys = cancelKeys;
@@ -48,6 +79,8 @@ namespace NRM
             NavRightKeys = navRightKeys;
             PrevPageKeys = prevPageKeys;
             NextPageKeys = nextPageKeys;
+            SpamEmoteKeys = spamEmoteKeys;
+            RainbowEmoteKeys = rainbowEmoteKeys;
             AllNavKeys = allNavKeys;
             AllPageKeys = allPageKeys;
         }
@@ -69,6 +102,8 @@ namespace NRM
 
         private readonly NrmEmoteConfig _config;
         private readonly NrmWheelStateMachine _state = new NrmWheelStateMachine();
+        private readonly NrmRainbowEmoteController _rainbow = new NrmRainbowEmoteController();
+        private readonly List<NrmEmoteWheel> _orphanWheelsBuffer = new List<NrmEmoteWheel>();
 
         private Player _player;
         private NrmEmoteWheel _wheel;
@@ -108,6 +143,7 @@ namespace NRM
 
             CleanupWheelAndForceIdle();
             _state.Reset();
+            _rainbow.Reset();
             _cancelSuppressionGraceFrames = 0;
             _suppressOpenKeysUntilReleased = false;
             _player = null;
@@ -144,16 +180,18 @@ namespace NRM
 
                 if (_wheel != null && _wheel.Scene != level)
                 {
-                    _wheel.RestoreTimeRate();
-                    _wheel.RemoveSelf();
+                    _wheel.ForceHideAndRemove();
                     _wheel = null;
                 }
 
                 if (_player != null && _wheel == null)
                 {
                     _wheel = new NrmEmoteWheel(_player);
+                    NrmEmoteWheel.ActiveInstance = _wheel;
                     level.Add(_wheel);
                 }
+
+                PurgeOrphanWheels(level);
             }
 
             MInput.KeyboardData kb = MInput.Keyboard;
@@ -219,6 +257,8 @@ namespace NRM
                 RightPressed = kb != null && AnyKeyPressed(kb, keys.NavRightKeys),
                 CancelPressed = kb != null && AnyKeyPressed(kb, keys.CancelKeys),
                 ConfirmPressed = confirmPressed,
+                SpamPressed = kb != null && AnyKeyPressed(kb, keys.SpamEmoteKeys),
+                SpamDown = kb != null && AnyKeyCheck(kb, keys.SpamEmoteKeys),
                 PrevPagePressed = enablePageSwitching && kb != null && AnyKeyPressed(kb, keys.PrevPageKeys),
                 NextPagePressed = enablePageSwitching && kb != null && AnyKeyPressed(kb, keys.NextPageKeys),
                 TotalEmotes = enablePageSwitching ? _config.Emotes.Length : Math.Min(_config.Emotes.Length, pageSize),
@@ -229,8 +269,15 @@ namespace NRM
             NrmWheelStepResult step = _state.Step(in wheelInput);
             string[] pageEmotes = _config.GetPageEmotes(_state.PageIndex, pageSize);
 
+            if (!enabled || externalPause || externalOverlay)
+            {
+                _wheel?.ForceHideImmediately();
+                _rainbow.Reset();
+            }
+
             if (_wheel != null)
             {
+                NrmEmoteWheel.ActiveInstance = _wheel;
                 _wheel.FreezeMode = freezePlayer;
                 _wheel.Emotes = pageEmotes;
                 _wheel.PageIndex = _state.PageIndex;
@@ -241,9 +288,30 @@ namespace NRM
                 _wheel.SyncFreezeAndTimeRate(level);
             }
 
+            if (step.ShouldSuppressCancelAction)
+            {
+                _rainbow.Reset();
+            }
+
             if (step.SendSlotIndex >= 0 && step.SendSlotIndex < pageEmotes.Length)
             {
                 SendEmote(_player, pageEmotes[step.SendSlotIndex]);
+            }
+
+            bool rainbowTogglePressed = kb != null &&
+                keys.RainbowEmoteKeys != null &&
+                keys.RainbowEmoteKeys.Length > 0 &&
+                AnyKeyPressed(kb, keys.RainbowEmoteKeys);
+
+            if (rainbowTogglePressed && canInteract)
+            {
+                ConsumeKeysButtons(keys.RainbowEmoteKeys);
+            }
+
+            string rainbowEmote = _rainbow.Step(canInteract, rainbowTogglePressed, _config.Emotes, Engine.RawDeltaTime);
+            if (!string.IsNullOrEmpty(rainbowEmote))
+            {
+                SendEmote(_player, rainbowEmote);
             }
 
             if (step.ShouldSuppressCancelAction || step.ShouldSuppressOpenKeyAction)
@@ -312,7 +380,9 @@ namespace NRM
                     NrmEmoteConfig.DefaultNavLeftKeys,
                     NrmEmoteConfig.DefaultNavRightKeys,
                     NrmEmoteConfig.DefaultPrevPageKeys,
-                    NrmEmoteConfig.DefaultNextPageKeys);
+                    NrmEmoteConfig.DefaultNextPageKeys,
+                    NrmEmoteConfig.DefaultSpamEmoteKeys,
+                    NrmEmoteConfig.DefaultRainbowEmoteKeys);
             }
 
             return ResolveEffectiveKeys(
@@ -324,7 +394,37 @@ namespace NRM
                 config.NavLeftKeys,
                 config.NavRightKeys,
                 config.PrevPageKeys,
-                config.NextPageKeys);
+                config.NextPageKeys,
+                config.SpamEmoteKeys,
+                config.RainbowEmoteKeys);
+        }
+
+        /// <summary>
+        /// Sobrecarga de compatibilidad para 9 parámetros de teclas (usa Spam y Rainbow por defecto).
+        /// </summary>
+        public static NrmEffectiveKeys ResolveEffectiveKeys(
+            WheelNavigationMode mode,
+            Keys[] openKeys,
+            Keys[] cancelKeys,
+            Keys[] customUpKeys,
+            Keys[] customDownKeys,
+            Keys[] customLeftKeys,
+            Keys[] customRightKeys,
+            Keys[] prevPageKeys,
+            Keys[] nextPageKeys)
+        {
+            return ResolveEffectiveKeys(
+                mode,
+                openKeys,
+                cancelKeys,
+                customUpKeys,
+                customDownKeys,
+                customLeftKeys,
+                customRightKeys,
+                prevPageKeys,
+                nextPageKeys,
+                NrmEmoteConfig.DefaultSpamEmoteKeys,
+                NrmEmoteConfig.DefaultRainbowEmoteKeys);
         }
 
         /// <summary>
@@ -339,7 +439,9 @@ namespace NRM
             Keys[] customLeftKeys,
             Keys[] customRightKeys,
             Keys[] prevPageKeys,
-            Keys[] nextPageKeys)
+            Keys[] nextPageKeys,
+            Keys[] spamEmoteKeys,
+            Keys[] rainbowEmoteKeys)
         {
             Keys[] navUp;
             Keys[] navDown;
@@ -385,6 +487,14 @@ namespace NRM
 
             Keys[] allPageKeys = DistinctUnion(effectivePrevPage, effectiveNextPage);
 
+            Keys[] safeSpam = SanitizeNonEmpty(spamEmoteKeys, NrmEmoteConfig.DefaultSpamEmoteKeys);
+            Keys[] effectiveSpam = ExcludeKeys(safeSpam, effectiveOpen, effectiveCancel, allNavKeys, allPageKeys);
+
+            Keys[] safeRainbow = SanitizeAllowEmpty(rainbowEmoteKeys);
+            Keys[] effectiveRainbow = safeRainbow.Length > 0
+                ? ExcludeKeys(safeRainbow, effectiveOpen, effectiveCancel, allNavKeys, allPageKeys, effectiveSpam)
+                : Array.Empty<Keys>();
+
             return new NrmEffectiveKeys(
                 effectiveOpen,
                 effectiveCancel,
@@ -394,6 +504,8 @@ namespace NRM
                 navRight,
                 effectivePrevPage,
                 effectiveNextPage,
+                effectiveSpam,
+                effectiveRainbow,
                 allNavKeys,
                 allPageKeys);
         }
@@ -446,6 +558,26 @@ namespace NRM
             }
 
             return list.Count > 0 ? list.ToArray() : (Keys[])fallback.Clone();
+        }
+
+        private static Keys[] SanitizeAllowEmpty(Keys[] keys)
+        {
+            if (keys == null || keys.Length == 0)
+            {
+                return Array.Empty<Keys>();
+            }
+
+            var list = new List<Keys>(keys.Length);
+            var seen = new HashSet<Keys>();
+            for (int i = 0; i < keys.Length; i++)
+            {
+                if (keys[i] != Keys.None && seen.Add(keys[i]))
+                {
+                    list.Add(keys[i]);
+                }
+            }
+
+            return list.Count > 0 ? list.ToArray() : Array.Empty<Keys>();
         }
 
         private static Keys[] ExcludeKeys(Keys[] source, params Keys[][] excludedSets)
@@ -591,7 +723,9 @@ namespace NRM
                 if (boundKeys == null ||
                     (!BindingContainsAnyKey(boundKeys, keys.OpenKeys) &&
                      !BindingContainsAnyKey(boundKeys, keys.CancelKeys) &&
-                     !BindingContainsAnyKey(boundKeys, keys.AllNavKeys)))
+                     !BindingContainsAnyKey(boundKeys, keys.AllNavKeys) &&
+                     !BindingContainsAnyKey(boundKeys, keys.SpamEmoteKeys) &&
+                     !BindingContainsAnyKey(boundKeys, keys.RainbowEmoteKeys)))
                 {
                     return true;
                 }
@@ -605,7 +739,9 @@ namespace NRM
             return ContainsKey(keys.OpenKeys, key) ||
                    ContainsKey(keys.CancelKeys, key) ||
                    ContainsKey(keys.AllNavKeys, key) ||
-                   ContainsKey(keys.AllPageKeys, key);
+                   ContainsKey(keys.AllPageKeys, key) ||
+                   ContainsKey(keys.SpamEmoteKeys, key) ||
+                   ContainsKey(keys.RainbowEmoteKeys, key);
         }
 
         private static void SuppressMovementAndActions(in NrmEffectiveKeys keys, bool enablePageSwitching)
@@ -669,10 +805,67 @@ namespace NRM
             if (BindingContainsAnyKey(boundKeys, keys.CancelKeys) ||
                 (suppressOpenKeys && BindingContainsAnyKey(boundKeys, keys.OpenKeys)) ||
                 (suppressNavAndPageKeys && BindingContainsAnyKey(boundKeys, keys.AllNavKeys)) ||
+                (suppressNavAndPageKeys && BindingContainsAnyKey(boundKeys, keys.SpamEmoteKeys)) ||
                 (suppressNavAndPageKeys && enablePageSwitching && BindingContainsAnyKey(boundKeys, keys.AllPageKeys)))
             {
                 ConsumeButton(button);
             }
+        }
+
+        private static void ConsumeKeysButtons(Keys[] keys)
+        {
+            if (keys == null || keys.Length == 0)
+            {
+                return;
+            }
+
+            VirtualButton[] buttons =
+            {
+                Input.Dash,
+                Input.CrouchDash,
+                Input.Talk,
+                Input.Jump,
+                Input.Grab,
+                Input.QuickRestart,
+                Input.MenuJournal,
+                Input.Pause,
+                Input.MenuConfirm,
+                Input.MenuCancel,
+                CelesteNetClientModule.Settings?.ButtonChat?.Button
+            };
+
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                VirtualButton btn = buttons[i];
+                if (btn?.Binding?.Keyboard != null && BindingContainsAnyKey(btn.Binding.Keyboard, keys))
+                {
+                    ConsumeButton(btn);
+                }
+            }
+        }
+
+        private void PurgeOrphanWheels(Level level)
+        {
+            if (level?.Entities == null)
+            {
+                return;
+            }
+
+            _orphanWheelsBuffer.Clear();
+            foreach (Entity entity in level.Entities)
+            {
+                if (entity is NrmEmoteWheel other && !ReferenceEquals(other, _wheel))
+                {
+                    _orphanWheelsBuffer.Add(other);
+                }
+            }
+
+            for (int i = 0; i < _orphanWheelsBuffer.Count; i++)
+            {
+                _orphanWheelsBuffer[i].ForceHideAndRemove();
+            }
+
+            _orphanWheelsBuffer.Clear();
         }
 
         private static bool BindingContainsAnyKey(List<Keys> boundKeys, Keys[] keys)
@@ -765,13 +958,14 @@ namespace NRM
 
         private void CleanupWheelAndForceIdle()
         {
+            _rainbow.Reset();
             if (_wheel != null)
             {
-                _wheel.Shown = false;
-                _wheel.RestoreTimeRate();
-                _wheel.RemoveSelf();
+                _wheel.ForceHideAndRemove();
                 _wheel = null;
             }
+
+            NrmEmoteWheel.ActiveInstance = null;
 
             CelesteNetMainComponent main = CelesteNetClientModule.Instance?.Context?.Main;
             if (main != null)

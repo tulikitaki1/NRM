@@ -15,14 +15,52 @@ namespace NRM
     {
         private sealed class NrmFreezeOverlay : Overlay
         {
+            private readonly List<GhostEmote> _emoteBuffer = new List<GhostEmote>();
+
             public override void Update()
             {
+                Level level = Engine.Scene as Level;
+                if (level?.Entities == null)
+                {
+                    return;
+                }
+
+                _emoteBuffer.Clear();
+                foreach (Entity entity in level.Entities)
+                {
+                    if (entity is GhostEmote emote && emote.Scene == level)
+                    {
+                        _emoteBuffer.Add(emote);
+                    }
+                }
+
+                for (int i = 0; i < _emoteBuffer.Count; i++)
+                {
+                    GhostEmote emote = _emoteBuffer[i];
+                    if (emote.Scene != level)
+                    {
+                        continue;
+                    }
+
+                    try
+                    {
+                        emote.Update();
+                    }
+                    catch
+                    {
+                        // Ignora errores transitorios al animar emotes durante pausa congelada.
+                    }
+                }
+
+                _emoteBuffer.Clear();
             }
 
             public override void Render()
             {
             }
         }
+
+        internal static NrmEmoteWheel ActiveInstance { get; set; }
 
         public Entity Tracking;
         public float Alpha = 1f;
@@ -75,6 +113,13 @@ namespace NRM
 
         public override void Update()
         {
+            bool enabled = NrmModule.Instance != null && (NrmModule.Settings?.Enabled ?? true);
+            if (!ReferenceEquals(this, ActiveInstance) || !enabled)
+            {
+                ForceHideAndRemove();
+                return;
+            }
+
             if (TimeRateSkip.Contains("EmptySpaceHeart") && TimeSkipForcedDelay <= 0f)
             {
                 Level level = Engine.Scene as Level;
@@ -95,9 +140,28 @@ namespace NRM
 
             if (Tracking == null || Tracking.Scene != Scene)
             {
-                RestoreTimeRate();
-                RemoveSelf();
+                ForceHideAndRemove();
             }
+        }
+
+        public void ForceHideImmediately()
+        {
+            Shown = false;
+            popupShown = false;
+            popupTime = 100f;
+            Selected = -1;
+            prevSelected = -1;
+            RestoreTimeRate();
+        }
+
+        public void ForceHideAndRemove()
+        {
+            ForceHideImmediately();
+            if (ReferenceEquals(ActiveInstance, this))
+            {
+                ActiveInstance = null;
+            }
+            RemoveSelf();
         }
 
         public void SyncFreezeAndTimeRate(Level level)
@@ -138,13 +202,21 @@ namespace NRM
 
         public override void Removed(Scene scene)
         {
-            RestoreTimeRate();
+            ForceHideImmediately();
+            if (ReferenceEquals(ActiveInstance, this))
+            {
+                ActiveInstance = null;
+            }
             base.Removed(scene);
         }
 
         public override void SceneEnd(Scene scene)
         {
-            RestoreTimeRate();
+            ForceHideImmediately();
+            if (ReferenceEquals(ActiveInstance, this))
+            {
+                ActiveInstance = null;
+            }
             base.SceneEnd(scene);
         }
 
@@ -188,6 +260,13 @@ namespace NRM
 
         public override void Render()
         {
+            bool enabled = NrmModule.Instance != null && (NrmModule.Settings?.Enabled ?? true);
+            if (!ReferenceEquals(this, ActiveInstance) || !enabled)
+            {
+                ForceHideAndRemove();
+                return;
+            }
+
             base.Render();
 
             IReadOnlyList<string> emotes = Emotes;

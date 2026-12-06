@@ -225,6 +225,8 @@ namespace NRM
             SetBindingKeys(settings.ButtonWheelRight, EmoteConfig.NavRightKeys);
             SetBindingKeys(settings.ButtonPrevPage, EmoteConfig.PrevPageKeys);
             SetBindingKeys(settings.ButtonNextPage, EmoteConfig.NextPageKeys);
+            SetBindingKeys(settings.ButtonSpamEmote, EmoteConfig.SpamEmoteKeys);
+            SetBindingKeys(settings.ButtonRainbowEmotes, EmoteConfig.RainbowEmoteKeys);
         }
 
         protected override void CreateModMenuSectionHeader(TextMenu menu, bool inGame, EventInstance snapshot)
@@ -462,7 +464,9 @@ namespace NRM
                  HasKeys(settings.ButtonWheelLeft) ||
                  HasKeys(settings.ButtonWheelRight) ||
                  HasKeys(settings.ButtonPrevPage) ||
-                 HasKeys(settings.ButtonNextPage));
+                 HasKeys(settings.ButtonNextPage) ||
+                 HasKeys(settings.ButtonSpamEmote) ||
+                 HasKeys(settings.ButtonRainbowEmotes));
         }
 
         private static bool HasKeys(ButtonBinding binding)
@@ -480,7 +484,9 @@ namespace NRM
                 CopyBindingKeys(settings?.ButtonWheelLeft) ?? CloneKeys(config?.NavLeftKeys, NrmEmoteConfig.DefaultNavLeftKeys),
                 CopyBindingKeys(settings?.ButtonWheelRight) ?? CloneKeys(config?.NavRightKeys, NrmEmoteConfig.DefaultNavRightKeys),
                 CopyBindingKeys(settings?.ButtonPrevPage) ?? CloneKeys(config?.PrevPageKeys, NrmEmoteConfig.DefaultPrevPageKeys),
-                CopyBindingKeys(settings?.ButtonNextPage) ?? CloneKeys(config?.NextPageKeys, NrmEmoteConfig.DefaultNextPageKeys));
+                CopyBindingKeys(settings?.ButtonNextPage) ?? CloneKeys(config?.NextPageKeys, NrmEmoteConfig.DefaultNextPageKeys),
+                CopyBindingKeys(settings?.ButtonSpamEmote) ?? CloneKeys(config?.SpamEmoteKeys, NrmEmoteConfig.DefaultSpamEmoteKeys),
+                CopyBindingKeysAllowEmpty(settings?.ButtonRainbowEmotes, config?.RainbowEmoteKeys));
         }
 
         private static Keys[] CloneKeys(Keys[] source, Keys[] fallback)
@@ -499,13 +505,26 @@ namespace NRM
                 CopyBindingKeys(settings.ButtonWheelLeft),
                 CopyBindingKeys(settings.ButtonWheelRight),
                 CopyBindingKeys(settings.ButtonPrevPage),
-                CopyBindingKeys(settings.ButtonNextPage));
+                CopyBindingKeys(settings.ButtonNextPage),
+                CopyBindingKeys(settings.ButtonSpamEmote),
+                CopyBindingKeysAllowEmpty(settings.ButtonRainbowEmotes, NrmEmoteConfig.DefaultRainbowEmoteKeys));
         }
 
         private static Keys[] CopyBindingKeys(ButtonBinding binding)
         {
             List<Keys> keys = binding?.Keys;
             return keys != null && keys.Count > 0 ? keys.ToArray() : null;
+        }
+
+        private static Keys[] CopyBindingKeysAllowEmpty(ButtonBinding binding, Keys[] fallback)
+        {
+            if (binding == null)
+            {
+                return fallback != null && fallback.Length > 0 ? (Keys[])fallback.Clone() : Array.Empty<Keys>();
+            }
+
+            List<Keys> keys = binding.Keys;
+            return keys != null && keys.Count > 0 ? keys.ToArray() : Array.Empty<Keys>();
         }
 
         private static Keys[][] SnapshotDirectionalKeys(NrmSettings settings)

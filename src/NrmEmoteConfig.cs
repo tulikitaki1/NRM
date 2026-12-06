@@ -22,6 +22,8 @@ namespace NRM
         public Keys[] NavRightKeys { get; }
         public Keys[] PrevPageKeys { get; }
         public Keys[] NextPageKeys { get; }
+        public Keys[] SpamEmoteKeys { get; }
+        public Keys[] RainbowEmoteKeys { get; }
 
         public NrmKeyBindings(
             Keys[] openKeys,
@@ -32,6 +34,31 @@ namespace NRM
             Keys[] navRightKeys,
             Keys[] prevPageKeys,
             Keys[] nextPageKeys)
+            : this(
+                openKeys,
+                cancelKeys,
+                navUpKeys,
+                navDownKeys,
+                navLeftKeys,
+                navRightKeys,
+                prevPageKeys,
+                nextPageKeys,
+                NrmEmoteConfig.DefaultSpamEmoteKeys,
+                NrmEmoteConfig.DefaultRainbowEmoteKeys)
+        {
+        }
+
+        public NrmKeyBindings(
+            Keys[] openKeys,
+            Keys[] cancelKeys,
+            Keys[] navUpKeys,
+            Keys[] navDownKeys,
+            Keys[] navLeftKeys,
+            Keys[] navRightKeys,
+            Keys[] prevPageKeys,
+            Keys[] nextPageKeys,
+            Keys[] spamEmoteKeys,
+            Keys[] rainbowEmoteKeys)
         {
             OpenKeys = CloneOrDefault(openKeys, NrmEmoteConfig.DefaultOpenKeys);
             CancelKeys = CloneOrDefault(cancelKeys, NrmEmoteConfig.DefaultCancelKeys);
@@ -41,6 +68,8 @@ namespace NRM
             NavRightKeys = CloneOrDefault(navRightKeys, NrmEmoteConfig.DefaultNavRightKeys);
             PrevPageKeys = CloneOrDefault(prevPageKeys, NrmEmoteConfig.DefaultPrevPageKeys);
             NextPageKeys = CloneOrDefault(nextPageKeys, NrmEmoteConfig.DefaultNextPageKeys);
+            SpamEmoteKeys = CloneOrDefault(spamEmoteKeys, NrmEmoteConfig.DefaultSpamEmoteKeys);
+            RainbowEmoteKeys = CloneAllowEmpty(rainbowEmoteKeys);
         }
 
         /// <summary>
@@ -56,12 +85,19 @@ namespace NRM
                 NrmEmoteConfig.DefaultNavLeftKeys,
                 NrmEmoteConfig.DefaultNavRightKeys,
                 NrmEmoteConfig.DefaultPrevPageKeys,
-                NrmEmoteConfig.DefaultNextPageKeys);
+                NrmEmoteConfig.DefaultNextPageKeys,
+                NrmEmoteConfig.DefaultSpamEmoteKeys,
+                NrmEmoteConfig.DefaultRainbowEmoteKeys);
         }
 
         private static Keys[] CloneOrDefault(Keys[] source, Keys[] fallback)
         {
             return source != null && source.Length > 0 ? (Keys[])source.Clone() : (Keys[])fallback.Clone();
+        }
+
+        private static Keys[] CloneAllowEmpty(Keys[] source)
+        {
+            return source != null && source.Length > 0 ? (Keys[])source.Clone() : Array.Empty<Keys>();
         }
     }
 
@@ -79,6 +115,8 @@ namespace NRM
         public Keys[] NavRightKeys { get; }
         public Keys[] PrevPageKeys { get; }
         public Keys[] NextPageKeys { get; }
+        public Keys[] SpamEmoteKeys { get; }
+        public Keys[] RainbowEmoteKeys { get; }
         public bool HasExplicitOpenKeys { get; }
         public bool HasExplicitCancelKeys { get; }
         public string[] Warnings { get; }
@@ -93,6 +131,8 @@ namespace NRM
             Keys[] navRightKeys,
             Keys[] prevPageKeys,
             Keys[] nextPageKeys,
+            Keys[] spamEmoteKeys,
+            Keys[] rainbowEmoteKeys,
             bool hasExplicitOpenKeys,
             bool hasExplicitCancelKeys,
             string[] warnings)
@@ -106,6 +146,8 @@ namespace NRM
             NavRightKeys = navRightKeys;
             PrevPageKeys = prevPageKeys;
             NextPageKeys = nextPageKeys;
+            SpamEmoteKeys = spamEmoteKeys;
+            RainbowEmoteKeys = rainbowEmoteKeys;
             HasExplicitOpenKeys = hasExplicitOpenKeys;
             HasExplicitCancelKeys = hasExplicitCancelKeys;
             Warnings = warnings;
@@ -122,13 +164,15 @@ namespace NRM
             public readonly int Slot;
             public readonly string CanonicalName;
             public readonly Keys[] DefaultKeys;
+            public readonly bool AllowEmpty;
             public readonly HashSet<string> Aliases;
 
-            public DirectiveSpec(int slot, string canonicalName, Keys[] defaultKeys, params string[] aliases)
+            public DirectiveSpec(int slot, string canonicalName, Keys[] defaultKeys, bool allowEmpty, params string[] aliases)
             {
                 Slot = slot;
                 CanonicalName = canonicalName;
                 DefaultKeys = defaultKeys;
+                AllowEmpty = allowEmpty;
                 Aliases = new HashSet<string>(aliases, StringComparer.OrdinalIgnoreCase);
             }
         }
@@ -141,7 +185,9 @@ namespace NRM
         private const int SlotNavRight = 5;
         private const int SlotPrevPage = 6;
         private const int SlotNextPage = 7;
-        private const int SlotCount = 8;
+        private const int SlotSpamEmote = 8;
+        private const int SlotRainbowEmotes = 9;
+        private const int SlotCount = 10;
 
         public const int PageSize = 8;
         public const int MaxEmotes = 256;
@@ -168,6 +214,8 @@ namespace NRM
         public static readonly Keys[] DefaultNavRightKeys = { Keys.Right };
         public static readonly Keys[] DefaultPrevPageKeys = { Keys.Q };
         public static readonly Keys[] DefaultNextPageKeys = { Keys.E };
+        public static readonly Keys[] DefaultSpamEmoteKeys = { Keys.F };
+        public static readonly Keys[] DefaultRainbowEmoteKeys = Array.Empty<Keys>();
 
         public static readonly string[] DefaultEmotes =
         {
@@ -409,16 +457,36 @@ namespace NRM
             "@next_page_key"
         };
 
+        private static readonly HashSet<string> SpamEmoteKeyDirectives = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "@tecla_spam",
+            "@spam",
+            "@tecla_usar",
+            "@spam_key",
+            "@use_emote_key"
+        };
+
+        private static readonly HashSet<string> RainbowEmoteKeyDirectives = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "@tecla_rainbow",
+            "@rainbow",
+            "@tecla_arcoiris",
+            "@arcoiris",
+            "@rainbow_key"
+        };
+
         private static readonly DirectiveSpec[] DirectiveSpecs =
         {
-            CreateSpec(SlotOpen, "@tecla_abrir", DefaultOpenKeys, OpenKeyDirectives),
-            CreateSpec(SlotCancel, "@tecla_cancelar", DefaultCancelKeys, CancelKeyDirectives),
-            CreateSpec(SlotNavUp, "@tecla_arriba", DefaultNavUpKeys, NavUpKeyDirectives),
-            CreateSpec(SlotNavDown, "@tecla_abajo", DefaultNavDownKeys, NavDownKeyDirectives),
-            CreateSpec(SlotNavLeft, "@tecla_izquierda", DefaultNavLeftKeys, NavLeftKeyDirectives),
-            CreateSpec(SlotNavRight, "@tecla_derecha", DefaultNavRightKeys, NavRightKeyDirectives),
-            CreateSpec(SlotPrevPage, "@pestana_anterior", DefaultPrevPageKeys, PrevPageKeyDirectives),
-            CreateSpec(SlotNextPage, "@pestana_siguiente", DefaultNextPageKeys, NextPageKeyDirectives)
+            CreateSpec(SlotOpen, "@tecla_abrir", DefaultOpenKeys, false, OpenKeyDirectives),
+            CreateSpec(SlotCancel, "@tecla_cancelar", DefaultCancelKeys, false, CancelKeyDirectives),
+            CreateSpec(SlotNavUp, "@tecla_arriba", DefaultNavUpKeys, false, NavUpKeyDirectives),
+            CreateSpec(SlotNavDown, "@tecla_abajo", DefaultNavDownKeys, false, NavDownKeyDirectives),
+            CreateSpec(SlotNavLeft, "@tecla_izquierda", DefaultNavLeftKeys, false, NavLeftKeyDirectives),
+            CreateSpec(SlotNavRight, "@tecla_derecha", DefaultNavRightKeys, false, NavRightKeyDirectives),
+            CreateSpec(SlotPrevPage, "@pestana_anterior", DefaultPrevPageKeys, false, PrevPageKeyDirectives),
+            CreateSpec(SlotNextPage, "@pestana_siguiente", DefaultNextPageKeys, false, NextPageKeyDirectives),
+            CreateSpec(SlotSpamEmote, "@tecla_spam", DefaultSpamEmoteKeys, false, SpamEmoteKeyDirectives),
+            CreateSpec(SlotRainbowEmotes, "@tecla_rainbow", DefaultRainbowEmoteKeys, true, RainbowEmoteKeyDirectives)
         };
 
         private static readonly char[] KeyListSeparators = { ',', ';', ' ', '\t' };
@@ -438,6 +506,8 @@ namespace NRM
             "@tecla_derecha = Right\n" +
             "@pestana_anterior = Q\n" +
             "@pestana_siguiente = E\n" +
+            "@tecla_spam = F\n" +
+            "@tecla_rainbow = ninguna\n" +
             "#\n" +
             "# Cada línea no vacía (que no empiece con '#' ni '@') es un emote en la rueda.\n" +
             "# Orden horario empezando por la derecha (1..8). Si pones más de 8, usa pestañas.\n" +
@@ -460,6 +530,8 @@ namespace NRM
         public Keys[] NavRightKeys { get; private set; } = (Keys[])DefaultNavRightKeys.Clone();
         public Keys[] PrevPageKeys { get; private set; } = (Keys[])DefaultPrevPageKeys.Clone();
         public Keys[] NextPageKeys { get; private set; } = (Keys[])DefaultNextPageKeys.Clone();
+        public Keys[] SpamEmoteKeys { get; private set; } = (Keys[])DefaultSpamEmoteKeys.Clone();
+        public Keys[] RainbowEmoteKeys { get; private set; } = (Keys[])DefaultRainbowEmoteKeys.Clone();
         public bool HasExplicitOpenKeys { get; private set; }
         public bool HasExplicitCancelKeys { get; private set; }
         public bool HasWritableDiskConfig => !string.IsNullOrEmpty(_diskConfigPath) && File.Exists(_diskConfigPath);
@@ -470,11 +542,11 @@ namespace NRM
 
         public event Action OnConfigChanged;
 
-        private static DirectiveSpec CreateSpec(int slot, string canonicalName, Keys[] defaultKeys, HashSet<string> aliases)
+        private static DirectiveSpec CreateSpec(int slot, string canonicalName, Keys[] defaultKeys, bool allowEmpty, HashSet<string> aliases)
         {
             string[] arr = new string[aliases.Count];
             aliases.CopyTo(arr);
-            return new DirectiveSpec(slot, canonicalName, defaultKeys, arr);
+            return new DirectiveSpec(slot, canonicalName, defaultKeys, allowEmpty, arr);
         }
 
         private static DirectiveSpec FindDirectiveSpec(string directiveName)
@@ -559,6 +631,8 @@ namespace NRM
             NavRightKeys = (Keys[])DefaultNavRightKeys.Clone();
             PrevPageKeys = (Keys[])DefaultPrevPageKeys.Clone();
             NextPageKeys = (Keys[])DefaultNextPageKeys.Clone();
+            SpamEmoteKeys = (Keys[])DefaultSpamEmoteKeys.Clone();
+            RainbowEmoteKeys = (Keys[])DefaultRainbowEmoteKeys.Clone();
             HasExplicitOpenKeys = false;
             HasExplicitCancelKeys = false;
             ConfigSourceDescription = "Predeterminados";
@@ -579,7 +653,9 @@ namespace NRM
                 SanitizeKeys(source.NavLeftKeys, DefaultNavLeftKeys),
                 SanitizeKeys(source.NavRightKeys, DefaultNavRightKeys),
                 SanitizeKeys(source.PrevPageKeys, DefaultPrevPageKeys),
-                SanitizeKeys(source.NextPageKeys, DefaultNextPageKeys));
+                SanitizeKeys(source.NextPageKeys, DefaultNextPageKeys),
+                SanitizeKeys(source.SpamEmoteKeys, DefaultSpamEmoteKeys),
+                SanitizeKeys(source.RainbowEmoteKeys, DefaultRainbowEmoteKeys, allowEmpty: true));
 
             OpenKeys = sanitized.OpenKeys;
             CancelKeys = sanitized.CancelKeys;
@@ -589,6 +665,8 @@ namespace NRM
             NavRightKeys = sanitized.NavRightKeys;
             PrevPageKeys = sanitized.PrevPageKeys;
             NextPageKeys = sanitized.NextPageKeys;
+            SpamEmoteKeys = sanitized.SpamEmoteKeys;
+            RainbowEmoteKeys = sanitized.RainbowEmoteKeys;
             HasExplicitOpenKeys = true;
             HasExplicitCancelKeys = true;
 
@@ -631,7 +709,9 @@ namespace NRM
                 NavLeftKeys,
                 NavRightKeys,
                 PrevPageKeys,
-                NextPageKeys);
+                NextPageKeys,
+                SpamEmoteKeys,
+                RainbowEmoteKeys);
             ApplyKeysFromSettings(merged, persistToDisk);
         }
 
@@ -1258,19 +1338,27 @@ namespace NRM
                     DirectiveSpec spec = FindDirectiveSpec(directiveName);
                     if (spec != null)
                     {
-                        Keys[] parsed = ParseKeysList(directiveValue, directiveName, warnings);
-                        if (parsed.Length > 0)
+                        if (spec.AllowEmpty && IsEmptyKeyDirectiveValue(directiveValue))
                         {
-                            slotKeys[spec.Slot] = parsed;
-                            if (spec.Slot == SlotOpen) hasExplicitOpen = true;
-                            if (spec.Slot == SlotCancel) hasExplicitCancel = true;
+                            slotKeys[spec.Slot] = Array.Empty<Keys>();
                         }
                         else
                         {
-                            slotKeys[spec.Slot] = (Keys[])spec.DefaultKeys.Clone();
-                            if (spec.Slot == SlotOpen) hasExplicitOpen = false;
-                            if (spec.Slot == SlotCancel) hasExplicitCancel = false;
-                            warnings.Add($"La directiva '{directiveName}' no tuvo teclas válidas; se usa '{FormatKeysForConfig(spec.DefaultKeys)}' por defecto.");
+                            Keys[] parsed = ParseKeysList(directiveValue, directiveName, warnings);
+                            if (parsed.Length > 0)
+                            {
+                                slotKeys[spec.Slot] = parsed;
+                                if (spec.Slot == SlotOpen) hasExplicitOpen = true;
+                                if (spec.Slot == SlotCancel) hasExplicitCancel = true;
+                            }
+                            else
+                            {
+                                slotKeys[spec.Slot] = (Keys[])spec.DefaultKeys.Clone();
+                                if (spec.Slot == SlotOpen) hasExplicitOpen = false;
+                                if (spec.Slot == SlotCancel) hasExplicitCancel = false;
+                                string fallbackDisplay = spec.DefaultKeys.Length > 0 ? FormatKeysForConfig(spec.DefaultKeys) : "ninguna";
+                                warnings.Add($"La directiva '{directiveName}' no tuvo teclas válidas; se usa '{fallbackDisplay}' por defecto.");
+                            }
                         }
                     }
                     else
@@ -1378,6 +1466,10 @@ namespace NRM
                 lineCount--;
             }
 
+            string rainbowText = safeBindings.RainbowEmoteKeys != null && safeBindings.RainbowEmoteKeys.Length > 0
+                ? FormatKeysForConfig(safeBindings.RainbowEmoteKeys)
+                : "ninguna";
+
             string[] canonicalLines =
             {
                 $"@tecla_abrir = {FormatKeysForConfig(safeBindings.OpenKeys)}",
@@ -1387,7 +1479,9 @@ namespace NRM
                 $"@tecla_izquierda = {FormatKeysForConfig(safeBindings.NavLeftKeys)}",
                 $"@tecla_derecha = {FormatKeysForConfig(safeBindings.NavRightKeys)}",
                 $"@pestana_anterior = {FormatKeysForConfig(safeBindings.PrevPageKeys)}",
-                $"@pestana_siguiente = {FormatKeysForConfig(safeBindings.NextPageKeys)}"
+                $"@pestana_siguiente = {FormatKeysForConfig(safeBindings.NextPageKeys)}",
+                $"@tecla_spam = {FormatKeysForConfig(safeBindings.SpamEmoteKeys)}",
+                $"@tecla_rainbow = {rainbowText}"
             };
 
             var output = new List<string>(lineCount + SlotCount);
@@ -1451,7 +1545,9 @@ namespace NRM
                 current.NavLeftKeys,
                 current.NavRightKeys,
                 current.PrevPageKeys,
-                current.NextPageKeys);
+                current.NextPageKeys,
+                current.SpamEmoteKeys,
+                current.RainbowEmoteKeys);
             return RewriteKeyDirectives(existingContent, merged);
         }
 
@@ -1483,6 +1579,8 @@ namespace NRM
                 slotKeys[SlotNavRight],
                 slotKeys[SlotPrevPage],
                 slotKeys[SlotNextPage],
+                slotKeys[SlotSpamEmote],
+                slotKeys[SlotRainbowEmotes],
                 hasExplicitOpen,
                 hasExplicitCancel,
                 warnings);
@@ -1504,6 +1602,8 @@ namespace NRM
             NavRightKeys = parsed.NavRightKeys;
             PrevPageKeys = parsed.PrevPageKeys;
             NextPageKeys = parsed.NextPageKeys;
+            SpamEmoteKeys = parsed.SpamEmoteKeys;
+            RainbowEmoteKeys = parsed.RainbowEmoteKeys;
             HasExplicitOpenKeys = parsed.HasExplicitOpenKeys;
             HasExplicitCancelKeys = parsed.HasExplicitCancelKeys;
 
@@ -1513,11 +1613,11 @@ namespace NRM
             }
         }
 
-        private static Keys[] SanitizeKeys(IList<Keys> keys, Keys[] fallback)
+        private static Keys[] SanitizeKeys(IList<Keys> keys, Keys[] fallback, bool allowEmpty = false)
         {
             if (keys == null || keys.Count == 0)
             {
-                return (Keys[])fallback.Clone();
+                return allowEmpty ? Array.Empty<Keys>() : (Keys[])fallback.Clone();
             }
 
             var list = new List<Keys>(keys.Count);
@@ -1531,7 +1631,33 @@ namespace NRM
                 }
             }
 
-            return list.Count > 0 ? list.ToArray() : (Keys[])fallback.Clone();
+            if (list.Count > 0)
+            {
+                return list.ToArray();
+            }
+
+            return allowEmpty ? Array.Empty<Keys>() : (Keys[])fallback.Clone();
+        }
+
+        private static bool IsEmptyKeyDirectiveValue(string rawValue)
+        {
+            if (string.IsNullOrWhiteSpace(rawValue))
+            {
+                return true;
+            }
+
+            switch (rawValue.Trim().ToLowerInvariant())
+            {
+                case "ninguna":
+                case "ninguno":
+                case "none":
+                case "off":
+                case "sin":
+                case "-":
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         private static bool TrySplitDirective(string line, out string name, out string value)

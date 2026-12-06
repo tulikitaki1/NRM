@@ -130,6 +130,14 @@ namespace NRM
         [DefaultButtonBinding(new Buttons[0], new[] { Keys.E })]
         public ButtonBinding ButtonNextPage { get; set; }
 
+        [SettingName("MODOPTIONS_NRM_KEY_SPAM")]
+        [DefaultButtonBinding(new Buttons[0], new[] { Keys.F })]
+        public ButtonBinding ButtonSpamEmote { get; set; }
+
+        [SettingName("MODOPTIONS_NRM_KEY_RAINBOW")]
+        [DefaultButtonBinding(new Buttons[0], new Keys[0])]
+        public ButtonBinding ButtonRainbowEmotes { get; set; }
+
         [YamlIgnore]
         [SettingName("MODOPTIONS_NRM_ORGANIZE_EMOTES")]
         [SettingSubText("MODOPTIONS_NRM_ORGANIZE_EMOTES_SUB")]

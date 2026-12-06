@@ -23,6 +23,8 @@ namespace NRM
         public bool RightPressed;
         public bool CancelPressed;
         public bool ConfirmPressed;
+        public bool SpamPressed;
+        public bool SpamDown;
         public bool PrevPagePressed;
         public bool NextPagePressed;
         public int TotalEmotes;
@@ -53,6 +55,8 @@ namespace NRM
         public const float DiagonalGraceDuration = 0.12f;
         public const float ExpandedRepeatDelay = 0.22f;
         public const float ExpandedRepeatInterval = 0.11f;
+        public const float SpamAutoRepeatDelay = 0.20f;
+        public const float SpamAutoRepeatInterval = 0.12f;
 
         private enum ExpandedDirection
         {
@@ -71,6 +75,8 @@ namespace NRM
         private float _diagonalGraceTimer;
         private ExpandedDirection _heldExpandedDir;
         private float _expandedRepeatTimer;
+        private float _spamRepeatTimer;
+        private int _lastSpammedSlot = -1;
 
         public bool IsOpen { get; private set; }
         public int Selected { get; private set; } = -1;
@@ -160,7 +166,7 @@ namespace NRM
                 if (input.Mode == WheelActivationMode.Hold && !input.WDown)
                 {
                     int pageCountOnClose = GetPageItemCount(input.TotalEmotes, pageSize, PageIndex);
-                    if (Selected >= 0 && Selected < pageCountOnClose)
+                    if (Selected >= 0 && Selected < pageCountOnClose && Selected != _lastSpammedSlot)
                     {
                         result.SendSlotIndex = Selected;
                     }
@@ -339,12 +345,43 @@ namespace NRM
                 ApplyExpandedStep(triggerDir, pageItemCount);
             }
 
-            if (input.Mode == WheelActivationMode.Toggle &&
-                input.ConfirmPressed &&
-                Selected >= 0 &&
-                Selected < pageItemCount)
+            if (Selected >= 0 && Selected < pageItemCount)
             {
-                result.SendSlotIndex = Selected;
+                if (input.SpamPressed)
+                {
+                    result.SendSlotIndex = Selected;
+                    _spamRepeatTimer = SpamAutoRepeatDelay;
+                    _lastSpammedSlot = Selected;
+                }
+                else if (input.SpamDown)
+                {
+                    _spamRepeatTimer -= MathF.Max(0f, input.RawDeltaTime);
+                    if (_spamRepeatTimer <= 0f)
+                    {
+                        _spamRepeatTimer += SpamAutoRepeatInterval;
+                        if (_spamRepeatTimer <= 0f)
+                        {
+                            _spamRepeatTimer = SpamAutoRepeatInterval;
+                        }
+                        result.SendSlotIndex = Selected;
+                        _lastSpammedSlot = Selected;
+                    }
+                }
+                else
+                {
+                    _spamRepeatTimer = 0f;
+                }
+
+                if (input.Mode == WheelActivationMode.Toggle &&
+                    input.ConfirmPressed &&
+                    result.SendSlotIndex < 0)
+                {
+                    result.SendSlotIndex = Selected;
+                }
+            }
+            else
+            {
+                _spamRepeatTimer = 0f;
             }
         }
 
@@ -395,6 +432,7 @@ namespace NRM
             }
 
             Angle = pageItemCount > 0 ? (float)Selected / pageItemCount * 2f * MathF.PI : 0f;
+            _lastSpammedSlot = -1;
         }
 
         /// <summary>
@@ -466,6 +504,8 @@ namespace NRM
             Angle = 0f;
             ClearDiagonalGrace();
             ClearExpandedHold();
+            _spamRepeatTimer = 0f;
+            _lastSpammedSlot = -1;
         }
 
         private void ClearDiagonalGrace()

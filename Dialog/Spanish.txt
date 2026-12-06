@@ -20,7 +20,7 @@ MODOPTIONS_NRM_ENABLE_PAGE_SWITCH=Cambiar entre pestañas
 MODOPTIONS_NRM_ENABLE_PAGE_SWITCH_SUB=Permite cambiar de página si hay más de una pestaña.{n}Usa Q y E por defecto (personalizables).
 
 MODOPTIONS_NRM_SLOTS_PER_PAGE=Casillas por pestaña
-MODOPTIONS_NRM_SLOTS_PER_PAGE_SUB=8 (Clásico): apunta con 8 direcciones y suelta.{n}12 o 16: gira con Izq/Der, salta con Arr/Ab y suelta o Confirma.
+MODOPTIONS_NRM_SLOTS_PER_PAGE_SUB=8: apunta y suelta. 12 o 16: gira con Izq/Der, salta con Arr/Ab,{n}usa/spam con F (personalizable), y suelta o Confirma al terminar.
 MODOPTIONS_NRM_SLOTS_8=8 (Clásico)
 MODOPTIONS_NRM_SLOTS_12=12
 MODOPTIONS_NRM_SLOTS_16=16
@@ -60,6 +60,8 @@ MODOPTIONS_NRM_KEY_LEFT=Rueda: Izquierda
 MODOPTIONS_NRM_KEY_RIGHT=Rueda: Derecha
 MODOPTIONS_NRM_KEY_PREV_PAGE=Pestaña anterior
 MODOPTIONS_NRM_KEY_NEXT_PAGE=Pestaña siguiente
+MODOPTIONS_NRM_KEY_SPAM=Spam emote seleccionado (12/16)
+MODOPTIONS_NRM_KEY_RAINBOW=Rainbow de todos los emotes
 
 MODOPTIONS_NRM_RELOAD_EMOTES=Recargar emotes (emotes.txt)
 MODOPTIONS_NRM_RELOAD_EMOTES_SUB=Recarga emotes y teclas desde Mods/NRM/emotes.txt sin reiniciar.

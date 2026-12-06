@@ -18,6 +18,8 @@
 @tecla_derecha = Right
 @pestana_anterior = Q
 @pestana_siguiente = E
+@tecla_spam = F
+@tecla_rainbow = ninguna
 #
 # 2) EMOTES DE LA RUEDA:
 # - Cada línea no vacía (que no empiece con '#' ni '@') es un emote en la rueda.
