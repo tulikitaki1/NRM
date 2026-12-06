@@ -1,0 +1,84 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>NRM</AssemblyName>
+    <RootNamespace>NRM</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Optimize>true</Optimize>
+    <DebugType>portable</DebugType>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+
+    <!-- Rutas relativas hacia la instalación de Celeste y la carpeta Mods -->
+    <CelesteDir Condition="'$(CelesteDir)' == ''">$(MSBuildThisFileDirectory)..\..\..</CelesteDir>
+    <CelesteModsDir Condition="'$(CelesteModsDir)' == ''">$(MSBuildThisFileDirectory)..\..</CelesteModsDir>
+
+    <!-- Respaldo sin conexión cuando el SDK local no tiene Microsoft.NETCore.App.Ref 8.0 -->
+    <_Net8RefPackDir>$(NetCoreTargetingPackRoot)\Microsoft.NETCore.App.Ref\8.0.0</_Net8RefPackDir>
+    <_Net8SharedRuntimeDir Condition="'$(_Net8SharedRuntimeDir)' == '' and Exists('C:\Program Files\dotnet\shared\Microsoft.NETCore.App\8.0.30')">C:\Program Files\dotnet\shared\Microsoft.NETCore.App\8.0.30</_Net8SharedRuntimeDir>
+    <UseSharedNet8Fallback Condition="!Exists('$(_Net8RefPackDir)') and '$(_Net8SharedRuntimeDir)' != ''">true</UseSharedNet8Fallback>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(UseSharedNet8Fallback)' == 'true'">
+    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+    <NoStdLib>true</NoStdLib>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <EnableNETAnalyzers>false</EnableNETAnalyzers>
+    <NoWarn>$(NoWarn);CA2252;CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(UseSharedNet8Fallback)' == 'true'">
+    <Reference Include="$(_Net8SharedRuntimeDir)\System.*.dll"
+               Exclude="$(_Net8SharedRuntimeDir)\System.IO.Compression.Native.dll"
+               Private="false" />
+    <Reference Include="$(_Net8SharedRuntimeDir)\Microsoft.CSharp.dll" Private="false" />
+    <Reference Include="$(_Net8SharedRuntimeDir)\netstandard.dll" Private="false" />
+    <Reference Include="$(_Net8SharedRuntimeDir)\mscorlib.dll" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Celeste">
+      <HintPath>$(CelesteDir)\Celeste.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="FNA">
+      <HintPath>$(CelesteDir)\FNA.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="MMHOOK_Celeste">
+      <HintPath>$(CelesteDir)\MMHOOK_Celeste.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="MonoMod.RuntimeDetour">
+      <HintPath>$(CelesteDir)\MonoMod.RuntimeDetour.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="MonoMod.Utils">
+      <HintPath>$(CelesteDir)\MonoMod.Utils.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="YamlDotNet">
+      <HintPath>$(CelesteDir)\YamlDotNet.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="CelesteNet.Client">
+      <HintPath>$(CelesteModsDir)\CelesteNet.Client.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="CelesteNet.Shared">
+      <HintPath>$(CelesteModsDir)\CelesteNet.Shared.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <Target Name="DeployToModFolder" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(MSBuildThisFileDirectory).." SkipUnchangedFiles="false" />
+    <Copy SourceFiles="$(TargetDir)$(TargetName).pdb"
+          DestinationFolder="$(MSBuildThisFileDirectory).."
+          Condition="Exists('$(TargetDir)$(TargetName).pdb')"
+          SkipUnchangedFiles="false" />
+  </Target>
+
+</Project>

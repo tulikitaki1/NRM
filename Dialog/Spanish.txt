@@ -1,0 +1,56 @@
+# NRM (Navi Rueda Mod) - Diálogo en Español
+MODOPTIONS_NRM_TITLE=NRM - Navi Rueda Mod
+MODOPTIONS_NRM_DESCRIPTION=Se llama NRM por las siglas de Navi Rueda Mod.{n}Rueda de emotes de CelesteNet para teclado.{n}Dedicado para sol :3
+
+MODOPTIONS_NRM_ENABLED=Activar rueda NRM
+MODOPTIONS_NRM_ENABLED_SUB=Activa o desactiva la rueda de emotes en teclado.
+
+MODOPTIONS_NRM_ACTIVATION_MODE=Modo de apertura de rueda
+MODOPTIONS_NRM_ACTIVATION_MODE_SUB=Mantener (por defecto): abre mientras mantienes W o Shift.{n}Presionar: abre al pulsar una vez y cierra al pulsar otra.{n}Flechas, WASD o teclas propias: elegir; soltar envía.
+MODOPTIONS_NRM_MODE_HOLD=Mantener tecla
+MODOPTIONS_NRM_MODE_TOGGLE=Presionar tecla
+
+MODOPTIONS_NRM_NAVIGATION_MODE=Mover rueda con
+MODOPTIONS_NRM_NAVIGATION_MODE_SUB=Elige entre Flechas, WASD o botones personalizados.{n}Puedes cambiar cada tecla en Configurar teclado.
+MODOPTIONS_NRM_NAV_ARROWS=Flechas
+MODOPTIONS_NRM_NAV_WASD=WASD
+MODOPTIONS_NRM_NAV_CUSTOM=Personalizado
+
+MODOPTIONS_NRM_ENABLE_PAGE_SWITCH=Cambiar entre pestañas
+MODOPTIONS_NRM_ENABLE_PAGE_SWITCH_SUB=Permite cambiar de página si hay más de 8 emotes.{n}Usa Q y E por defecto (personalizables).
+
+MODOPTIONS_NRM_AUTOCONNECT=Activar CelesteNet al iniciar
+MODOPTIONS_NRM_AUTOCONNECT_SUB=Conecta CelesteNet automáticamente al abrir el juego.
+
+MODOPTIONS_NRM_FIX_MENU_WIDTH=Corregir menú cortado
+MODOPTIONS_NRM_FIX_MENU_WIDTH_SUB=Evita que textos largos corten la pantalla de Mod Options.
+
+MODOPTIONS_NRM_CHECK_GITHUB_UPDATES=Actualizar desde GitHub
+MODOPTIONS_NRM_CHECK_GITHUB_UPDATES_SUB=Busca nuevas versiones de NRM en GitHub al abrir el juego.
+
+MODOPTIONS_NRM_ORGANIZE_EMOTES=Organizar emotes de la rueda
+MODOPTIONS_NRM_ORGANIZE_EMOTES_SUB=Cambia el lugar o la pestaña de tus emotes en caliente.
+
+MODOPTIONS_NRM_COPY_PLAYER_EMOTES=Copiar emotes de jugador
+MODOPTIONS_NRM_COPY_PLAYER_EMOTES_SUB=Copia emotes de otro usuario con NRM (o usa /pr <jugador>).
+
+MODOPTIONS_NRM_ORG_TITLE=ORGANIZAR EMOTES
+MODOPTIONS_NRM_ORG_HELP_1=Arriba/Abajo: elegir | Izq/Der: pestaña | Conf: mover
+MODOPTIONS_NRM_ORG_HELP_2=Elige ranura o pestaña | Confirmar: colocar | Cancelar: soltar
+MODOPTIONS_NRM_ORG_TAB=Pestaña
+
+MODOPTIONS_NRM_COPY_TITLE=COPIAR EMOTES (NRM)
+MODOPTIONS_NRM_COPY_HINT=O usa /pr <jugador> en el chat sin que nadie lo vea.
+MODOPTIONS_NRM_BACK=Volver
+
+MODOPTIONS_NRM_KEY_OPEN=Abrir rueda de emotes
+MODOPTIONS_NRM_KEY_CANCEL=Cancelar rueda de emotes
+MODOPTIONS_NRM_KEY_UP=Rueda: Arriba
+MODOPTIONS_NRM_KEY_DOWN=Rueda: Abajo
+MODOPTIONS_NRM_KEY_LEFT=Rueda: Izquierda
+MODOPTIONS_NRM_KEY_RIGHT=Rueda: Derecha
+MODOPTIONS_NRM_KEY_PREV_PAGE=Pestaña anterior
+MODOPTIONS_NRM_KEY_NEXT_PAGE=Pestaña siguiente
+
+MODOPTIONS_NRM_RELOAD_EMOTES=Recargar emotes (emotes.txt)
+MODOPTIONS_NRM_RELOAD_EMOTES_SUB=Recarga emotes y teclas desde Mods/NRM/emotes.txt sin reiniciar.

@@ -1,0 +1,56 @@
+# NRM (Navi Rueda Mod) - English Dialog
+MODOPTIONS_NRM_TITLE=NRM - Navi Rueda Mod
+MODOPTIONS_NRM_DESCRIPTION=Named NRM for Navi Rueda Mod.{n}CelesteNet emote wheel for keyboard.{n}Dedicated to sol :3
+
+MODOPTIONS_NRM_ENABLED=Enable NRM Wheel
+MODOPTIONS_NRM_ENABLED_SUB=Enables or disables the keyboard emote wheel.
+
+MODOPTIONS_NRM_ACTIVATION_MODE=Wheel Open Mode
+MODOPTIONS_NRM_ACTIVATION_MODE_SUB=Hold (default): open while holding W or Shift.{n}Toggle: press once to open, press again to close.{n}Arrows, WASD, or custom keys: pick; release sends.
+MODOPTIONS_NRM_MODE_HOLD=Hold Key
+MODOPTIONS_NRM_MODE_TOGGLE=Toggle Key
+
+MODOPTIONS_NRM_NAVIGATION_MODE=Move Wheel With
+MODOPTIONS_NRM_NAVIGATION_MODE_SUB=Switch between Arrows, WASD, or custom keys.{n}Edit any binding in Keyboard Config below.
+MODOPTIONS_NRM_NAV_ARROWS=Arrows
+MODOPTIONS_NRM_NAV_WASD=WASD
+MODOPTIONS_NRM_NAV_CUSTOM=Custom
+
+MODOPTIONS_NRM_ENABLE_PAGE_SWITCH=Switch Between Tabs
+MODOPTIONS_NRM_ENABLE_PAGE_SWITCH_SUB=Lets you switch pages when there are more than 8 emotes.{n}Uses Q and E by default (customizable).
+
+MODOPTIONS_NRM_AUTOCONNECT=Auto-Enable CelesteNet on Startup
+MODOPTIONS_NRM_AUTOCONNECT_SUB=Automatically turns on CelesteNet when starting the game.
+
+MODOPTIONS_NRM_FIX_MENU_WIDTH=Fix Cut-Off Mod Options
+MODOPTIONS_NRM_FIX_MENU_WIDTH_SUB=Stops long mod text from clipping Mod Options off-screen.
+
+MODOPTIONS_NRM_CHECK_GITHUB_UPDATES=Auto-Update from GitHub
+MODOPTIONS_NRM_CHECK_GITHUB_UPDATES_SUB=Checks GitHub for newer NRM releases on game launch.
+
+MODOPTIONS_NRM_ORGANIZE_EMOTES=Organize Wheel Emotes
+MODOPTIONS_NRM_ORGANIZE_EMOTES_SUB=Reorder emotes or move them across tabs live in-game.
+
+MODOPTIONS_NRM_COPY_PLAYER_EMOTES=Copy Player Emotes
+MODOPTIONS_NRM_COPY_PLAYER_EMOTES_SUB=Copy missing emotes from another NRM player (or /pr <name>).
+
+MODOPTIONS_NRM_ORG_TITLE=ORGANIZE EMOTES
+MODOPTIONS_NRM_ORG_HELP_1=Up/Down: select | Left/Right: tab | Confirm: pick | Cancel: exit
+MODOPTIONS_NRM_ORG_HELP_2=Pick slot or tab | Confirm: place/swap | Cancel: drop
+MODOPTIONS_NRM_ORG_TAB=Tab
+
+MODOPTIONS_NRM_COPY_TITLE=COPY EMOTES (NRM)
+MODOPTIONS_NRM_COPY_HINT=Or type /pr <player> in chat silently (nobody sees it).
+MODOPTIONS_NRM_BACK=Back
+
+MODOPTIONS_NRM_KEY_OPEN=Open Emote Wheel
+MODOPTIONS_NRM_KEY_CANCEL=Cancel Emote Wheel
+MODOPTIONS_NRM_KEY_UP=Wheel: Up
+MODOPTIONS_NRM_KEY_DOWN=Wheel: Down
+MODOPTIONS_NRM_KEY_LEFT=Wheel: Left
+MODOPTIONS_NRM_KEY_RIGHT=Wheel: Right
+MODOPTIONS_NRM_KEY_PREV_PAGE=Previous Tab
+MODOPTIONS_NRM_KEY_NEXT_PAGE=Next Tab
+
+MODOPTIONS_NRM_RELOAD_EMOTES=Reload Emotes (emotes.txt)
+MODOPTIONS_NRM_RELOAD_EMOTES_SUB=Reloads emotes and keys from emotes.txt without restart.

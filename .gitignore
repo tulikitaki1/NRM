@@ -1,0 +1,10 @@
+src/bin/
+src/obj/
+*.user
+*.suo
+*.log
+.vs/
+NRM.dll
+NRM.pdb
+NRM.zip
+update.yaml
