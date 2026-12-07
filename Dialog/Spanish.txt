@@ -34,19 +34,21 @@ MODOPTIONS_NRM_AUTOCONNECT_SUB=Conecta CelesteNet automáticamente al abrir el j
 MODOPTIONS_NRM_FIX_MENU_WIDTH=Corregir menú cortado
 MODOPTIONS_NRM_FIX_MENU_WIDTH_SUB=Evita que textos largos corten la pantalla de Mod Options.
 
-MODOPTIONS_NRM_CHECK_GITHUB_UPDATES=Actualizar desde GitHub
-MODOPTIONS_NRM_CHECK_GITHUB_UPDATES_SUB=Busca nuevas versiones de NRM en GitHub al abrir el juego.
-
 MODOPTIONS_NRM_ORGANIZE_EMOTES=Editar emotes y pestañas
-MODOPTIONS_NRM_ORGANIZE_EMOTES_SUB=Añade o quita emotes del catálogo, crea o borra pestañas y ordénalos en vivo.
+MODOPTIONS_NRM_ORGANIZE_EMOTES_SUB=Crea emotes de texto con color, añade o quita del catálogo, gestiona pestañas y ordena en vivo.
 
 MODOPTIONS_NRM_COPY_PLAYER_EMOTES=Copiar emotes de jugador
 MODOPTIONS_NRM_COPY_PLAYER_EMOTES_SUB=Copia emotes de otro usuario con NRM (o usa /pr <jugador>).
 
 MODOPTIONS_NRM_ORG_TITLE=EDITOR DE RUEDA Y PESTAÑAS
-MODOPTIONS_NRM_ORG_HELP_1=Arr: herramientas | Tab: catálogo | Supr: quitar | Izq/Der: pestaña | Conf: mover
-MODOPTIONS_NRM_ORG_HELP_2=Elige ranura o pestaña (o Arr para Quitar) | Confirmar: colocar | Cancelar: soltar
+MODOPTIONS_NRM_ORG_HELP_1=Arr: herramientas (+Texto/+Catálogo) | C: color texto | Supr: quitar | Izq/Der: pestaña | Conf: mover
+MODOPTIONS_NRM_ORG_HELP_2=Elige ranura o pestaña (o Arr para Quitar/Color) | Confirmar: colocar | Cancelar: soltar
 MODOPTIONS_NRM_ORG_HELP_CAT=Arr/Abj: elegir | Izq/Der: categoría | Confirmar: activar/quitar | Tab/Cancelar: volver
+MODOPTIONS_NRM_ORG_HELP_TEXT=Escribe el texto | Flechas: elegir color | Enter: confirmar | Esc: cancelar
+MODOPTIONS_NRM_ORG_HELP_PLACE=Izq/Der: pestaña | Arr/Abj: ranura | Arr en barra: + Pestaña nueva | Confirmar: colocar | Cancelar: descartar
+MODOPTIONS_NRM_ORG_TEXT_CREATE_TITLE=CREAR EMOTE DE TEXTO CON COLOR
+MODOPTIONS_NRM_ORG_TEXT_EDIT_TITLE=EDITAR EMOTE DE TEXTO Y COLOR
+MODOPTIONS_NRM_ORG_TEXT_EMPTY=Escribe el texto del emote primero.
 MODOPTIONS_NRM_ORG_EMPTY_WHEEL=Pestaña vacía
 MODOPTIONS_NRM_ORG_TAB=Pestaña
 
@@ -69,7 +71,7 @@ MODOPTIONS_NRM_RELOAD_EMOTES=Recargar emotes (emotes.txt)
 MODOPTIONS_NRM_RELOAD_EMOTES_SUB=Recarga emotes y teclas desde Mods/NRM/emotes.txt sin reiniciar.
 
 MODOPTIONS_NRM_UPDATE_NOW=Buscar y actualizar NRM
-MODOPTIONS_NRM_UPDATE_NOW_SUB=Busca la última versión en GitHub ahora mismo, descarga el ZIP y reinicia en un solo clic.
+MODOPTIONS_NRM_UPDATE_NOW_SUB=Busca la última versión en GitHub ahora mismo, descarga el ZIP y reinicia (si no, se actualiza al iniciar).
 MODOPTIONS_NRM_UPD_CHECKING=Buscando...
 MODOPTIONS_NRM_UPD_UP_TO_DATE=Al día (v{0})
 MODOPTIONS_NRM_UPD_DOWNLOADING=Descargando v{0}...

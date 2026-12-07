@@ -101,7 +101,8 @@ namespace NRM.Net
                     {
                         typeof(DataNrmHello),
                         typeof(DataNrmEmoteRequest),
-                        typeof(DataNrmEmoteList)
+                        typeof(DataNrmEmoteList),
+                        typeof(DataNrmEmoteColor)
                     };
 
                     List<Type> missing = null;
@@ -260,6 +261,49 @@ namespace NRM.Net
                         Color.LightSkyBlue);
                 }
             });
+        }
+
+        public void Handle(CelesteNetConnection con, DataNrmEmoteColor data)
+        {
+            if (_disposed || data?.Player == null || data.Player.ID == 0u || !IsConnected)
+            {
+                return;
+            }
+
+            if (data.Player.ID == LocalPlayerId || string.IsNullOrWhiteSpace(data.Text))
+            {
+                return;
+            }
+
+            Color color = new Color(
+                (int)((data.ColorRgb >> 16) & 0xFFu),
+                (int)((data.ColorRgb >> 8) & 0xFFu),
+                (int)(data.ColorRgb & 0xFFu));
+            NrmColoredEmoteRenderer.RecordRecentColor(data.Player.ID, data.Text, color);
+        }
+
+        public void SendEmoteColor(string plainText, Color color)
+        {
+            if (!IsConnected || string.IsNullOrWhiteSpace(plainText))
+            {
+                return;
+            }
+
+            try
+            {
+                uint rgb = ((uint)color.R << 16) | ((uint)color.G << 8) | color.B;
+                Client.Send(new DataNrmEmoteColor
+                {
+                    Player = Client.PlayerInfo,
+                    ProtocolVersion = NrmProtocolConstants.CurrentProtocolVersion,
+                    Text = plainText.Trim(),
+                    ColorRgb = rgb & 0x00FFFFFFu
+                });
+            }
+            catch (Exception ex)
+            {
+                EverestLogger.Log(EverestLogLevel.Warn, "NRM", $"Error enviando color de emote P2P: {ex.Message}");
+            }
         }
 
         public void RequestEmotesByQuery(string query)

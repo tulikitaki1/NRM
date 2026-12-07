@@ -7,8 +7,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Celeste;
 using Celeste.Mod;
+using Celeste.Mod.Core;
 using Celeste.Mod.Helpers;
 using MonoMod.RuntimeDetour;
+using Monocle;
 
 namespace NRM.Updater
 {
@@ -32,39 +34,45 @@ namespace NRM.Updater
         private static Hook _downloadListHook;
         private static Hook _getMirrorsHook;
         private static int _isUpdating;
+        private static int _startupAutoUpdateAttempted;
 
         public static bool IsUpdating => Volatile.Read(ref _isUpdating) != 0;
 
         public static void Load()
         {
-            if (_downloadListHook != null || _getMirrorsHook != null)
+            if (_downloadListHook == null)
             {
-                return;
+                MethodInfo miDownload = typeof(ModUpdaterHelper).GetMethod(
+                    nameof(ModUpdaterHelper.DownloadModUpdateList),
+                    BindingFlags.Public | BindingFlags.Static);
+                if (miDownload != null)
+                {
+                    _downloadListHook = new Hook(miDownload, HookDownloadModUpdateList);
+                }
             }
 
-            MethodInfo miDownload = typeof(ModUpdaterHelper).GetMethod(
-                nameof(ModUpdaterHelper.DownloadModUpdateList),
-                BindingFlags.Public | BindingFlags.Static);
-            MethodInfo miMirrors = typeof(ModUpdaterHelper).GetMethod(
-                nameof(ModUpdaterHelper.GetAllMirrorUrls),
-                BindingFlags.Public | BindingFlags.Static,
-                null,
-                new[] { typeof(ModUpdateInfo) },
-                null);
-
-            if (miDownload != null)
+            if (_getMirrorsHook == null)
             {
-                _downloadListHook = new Hook(miDownload, HookDownloadModUpdateList);
+                MethodInfo miMirrors = typeof(ModUpdaterHelper).GetMethod(
+                    nameof(ModUpdaterHelper.GetAllMirrorUrls),
+                    BindingFlags.Public | BindingFlags.Static,
+                    null,
+                    new[] { typeof(ModUpdateInfo) },
+                    null);
+                if (miMirrors != null)
+                {
+                    _getMirrorsHook = new Hook(miMirrors, HookGetAllMirrorUrls);
+                }
             }
 
-            if (miMirrors != null)
-            {
-                _getMirrorsHook = new Hook(miMirrors, HookGetAllMirrorUrls);
-            }
+            Everest.Events.Celeste.OnSceneTransition -= OnSceneTransition;
+            Everest.Events.Celeste.OnSceneTransition += OnSceneTransition;
         }
 
         public static void Unload()
         {
+            Everest.Events.Celeste.OnSceneTransition -= OnSceneTransition;
+
             _downloadListHook?.Dispose();
             _downloadListHook = null;
 
@@ -72,17 +80,131 @@ namespace NRM.Updater
             _getMirrorsHook = null;
         }
 
+        private static void OnSceneTransition(Scene last, Scene next)
+        {
+            if (next is not Overworld)
+            {
+                return;
+            }
+
+            if (Interlocked.CompareExchange(ref _startupAutoUpdateAttempted, 1, 0) != 0)
+            {
+                return;
+            }
+
+            if (CoreModule.Settings?.AutoUpdateModsOnStartup == true)
+            {
+                return;
+            }
+
+            EverestModuleMetadata meta = NrmModule.Instance?.Metadata;
+            if (meta == null || string.IsNullOrEmpty(meta.PathArchive))
+            {
+                return;
+            }
+
+            _ = Task.Run(() => TryStartupAutoUpdateAsync(meta));
+        }
+
+        private static async Task TryStartupAutoUpdateAsync(EverestModuleMetadata meta)
+        {
+            if (Engine.Instance == null || meta == null || string.IsNullOrEmpty(meta.PathArchive))
+            {
+                return;
+            }
+
+            if (Interlocked.CompareExchange(ref _isUpdating, 1, 0) != 0)
+            {
+                return;
+            }
+
+            string tempZip = null;
+            try
+            {
+                using var client = new HttpClient
+                {
+                    Timeout = TimeSpan.FromSeconds(25)
+                };
+                string modVer = meta.VersionString ?? "1.7.0";
+                client.DefaultRequestHeaders.UserAgent.ParseAdd($"NRM-Updater/{modVer}");
+                client.DefaultRequestHeaders.TryAddWithoutValidation("Cache-Control", "no-cache");
+
+                ModUpdateInfo remote = null;
+                string[] urls = { PrimaryUpdateManifestUrl, SecondaryUpdateManifestUrl, FallbackUpdateManifestUrl };
+                for (int i = 0; i < urls.Length; i++)
+                {
+                    try
+                    {
+                        string manifestUrl = $"{urls[i]}?t={DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}";
+                        string yaml = await client.GetStringAsync(manifestUrl).ConfigureAwait(false);
+                        remote = ParseManifestYaml(yaml);
+                        if (remote != null)
+                        {
+                            break;
+                        }
+                    }
+                    catch
+                    {
+                        // Prueba siguiente espejo.
+                    }
+                }
+
+                if (remote == null || string.IsNullOrWhiteSpace(remote.URL) ||
+                    !IsRemoteVersionNewer(meta.Version, remote.Version))
+                {
+                    return;
+                }
+
+                Logger.Log(LogLevel.Info, ModName, $"Actualización automática al iniciar detectada: v{remote.Version}. Descargando...");
+                tempZip = Path.Combine(Path.GetTempPath(), $"NRM_startup_{Guid.NewGuid():N}.zip");
+                using (HttpResponseMessage resp = await client.GetAsync(remote.URL, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false))
+                {
+                    resp.EnsureSuccessStatusCode();
+                    await using Stream remoteStream = await resp.Content.ReadAsStreamAsync().ConfigureAwait(false);
+                    await using FileStream fs = File.Create(tempZip);
+                    await remoteStream.CopyToAsync(fs).ConfigureAwait(false);
+                }
+
+                ModUpdaterHelper.VerifyChecksum(remote, tempZip);
+                ModUpdaterHelper.InstallModUpdate(remote, meta, tempZip);
+                tempZip = null;
+
+                _ = MainThreadHelper.Schedule(() =>
+                {
+                    if (Engine.Scene is Level)
+                    {
+                        return;
+                    }
+                    Everest.QuickFullRestart();
+                });
+            }
+            catch (Exception ex)
+            {
+                Logger.Log(LogLevel.Warn, ModName, $"No se pudo auto-actualizar NRM al iniciar: {ex.Message}");
+            }
+            finally
+            {
+                if (!string.IsNullOrEmpty(tempZip) && File.Exists(tempZip))
+                {
+                    try
+                    {
+                        File.Delete(tempZip);
+                    }
+                    catch
+                    {
+                        // Ignora error limpiando temporal.
+                    }
+                }
+                Interlocked.Exchange(ref _isUpdating, 0);
+            }
+        }
+
         private static Dictionary<string, ModUpdateInfo> HookDownloadModUpdateList(OrigDownloadModUpdateList orig)
         {
             Dictionary<string, ModUpdateInfo> updates = orig();
-            if (NrmModule.Settings == null || !NrmModule.Settings.CheckGitHubUpdates)
-            {
-                return updates;
-            }
-
             updates ??= new Dictionary<string, ModUpdateInfo>(StringComparer.Ordinal);
 
-            string modVer = NrmModule.Instance?.Metadata?.VersionString ?? "1.6.0";
+            string modVer = NrmModule.Instance?.Metadata?.VersionString ?? "1.7.0";
             string[] urls = { PrimaryUpdateManifestUrl, SecondaryUpdateManifestUrl, FallbackUpdateManifestUrl };
             string lastError = null;
 
@@ -278,7 +400,7 @@ namespace NRM.Updater
                     {
                         Timeout = TimeSpan.FromSeconds(25)
                     };
-                    string modVer = meta.VersionString ?? "1.6.0";
+                    string modVer = meta.VersionString ?? "1.7.0";
                     client.DefaultRequestHeaders.UserAgent.ParseAdd($"NRM-Updater/{modVer}");
                     client.DefaultRequestHeaders.TryAddWithoutValidation("Cache-Control", "no-cache");
 

@@ -431,7 +431,13 @@ namespace NRM
                 }
                 else
                 {
-                    Vector2 textSize = CelesteNetClientFont.Measure(emote);
+                    bool hasCustomColor = NrmEmoteConfig.TryParseColoredTextEmote(emote, out string displayText, out Color customColor, out _);
+                    if (!hasCustomColor)
+                    {
+                        displayText = emote;
+                    }
+
+                    Vector2 textSize = CelesteNetClientFont.Measure(displayText);
                     float maxDim = Math.Max(textSize.X, textSize.Y);
                     if (maxDim <= 0f)
                     {
@@ -439,12 +445,20 @@ namespace NRM
                     }
 
                     float textScale = GhostEmote.Size / maxDim * iconFactor * scale;
-                    Color textColor = !isSelected
-                        ? Color.LightSlateGray
-                        : (Calc.BetweenInterval(selectedTime, 0.1f) ? TextSelectColorA : TextSelectColorB);
+                    Color textColor;
+                    if (hasCustomColor)
+                    {
+                        textColor = isSelected ? customColor : (customColor * 0.80f);
+                    }
+                    else
+                    {
+                        textColor = !isSelected
+                            ? Color.LightSlateGray
+                            : (Calc.BetweenInterval(selectedTime, 0.1f) ? TextSelectColorA : TextSelectColorB);
+                    }
 
                     CelesteNetClientFont.DrawOutline(
-                        emote,
+                        displayText,
                         itemPos,
                         new Vector2(0.5f, 0.5f),
                         Vector2.One * (isSelected ? selectedScale : 1f) * textScale,

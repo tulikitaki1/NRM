@@ -524,13 +524,30 @@ namespace NRM
                 return;
             }
 
+            bool isColored = NrmEmoteConfig.TryParseColoredTextEmote(trimmed, out string plainText, out Color customColor, out _);
+            string wireText = isColored ? plainText : trimmed;
+
             CelesteNetClientContext ctx = CelesteNetClientModule.Instance?.Context;
             if (ctx?.Client?.IsReady == true)
             {
+                uint localId = ctx.Client.PlayerInfo?.ID ?? 0u;
+                if (isColored)
+                {
+                    if (localId != 0u)
+                    {
+                        NrmColoredEmoteRenderer.RecordRecentColor(localId, wireText, customColor);
+                    }
+                    NrmModule.GetActiveNetComponent()?.SendEmoteColor(wireText, customColor);
+                }
+                else if (localId != 0u)
+                {
+                    NrmColoredEmoteRenderer.ClearRecentColor(localId, wireText);
+                }
+
                 CelesteNetEmoteComponent emoteComp = ctx.Get<CelesteNetEmoteComponent>();
                 if (emoteComp != null)
                 {
-                    emoteComp.Send(trimmed);
+                    emoteComp.Send(wireText);
                     return;
                 }
             }
@@ -538,11 +555,16 @@ namespace NRM
             // Respaldo local cuando aún no hay conexión activa a CelesteNet.
             if (player?.Scene != null)
             {
-                player.Scene.Add(new GhostEmote(player, trimmed)
+                var ge = new GhostEmote(player, wireText)
                 {
                     PopIn = true,
                     FadeOut = true
-                });
+                };
+                if (isColored)
+                {
+                    NrmColoredEmoteRenderer.TagGhostEmote(ge, customColor);
+                }
+                player.Scene.Add(ge);
             }
         }
 

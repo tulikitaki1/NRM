@@ -34,19 +34,21 @@ MODOPTIONS_NRM_AUTOCONNECT_SUB=Automatically turns on CelesteNet when starting t
 MODOPTIONS_NRM_FIX_MENU_WIDTH=Fix Cut-Off Mod Options
 MODOPTIONS_NRM_FIX_MENU_WIDTH_SUB=Stops long mod text from clipping Mod Options off-screen.
 
-MODOPTIONS_NRM_CHECK_GITHUB_UPDATES=Auto-Update from GitHub
-MODOPTIONS_NRM_CHECK_GITHUB_UPDATES_SUB=Checks GitHub for newer NRM releases on game launch.
-
 MODOPTIONS_NRM_ORGANIZE_EMOTES=Edit Wheel & Tabs
-MODOPTIONS_NRM_ORGANIZE_EMOTES_SUB=Add/remove emotes from the catalog, create/delete tabs, and reorder live.
+MODOPTIONS_NRM_ORGANIZE_EMOTES_SUB=Create colored text emotes, browse catalog, create/delete tabs and reorder live.
 
 MODOPTIONS_NRM_COPY_PLAYER_EMOTES=Copy Player Emotes
 MODOPTIONS_NRM_COPY_PLAYER_EMOTES_SUB=Copy missing emotes from another NRM player (or /pr <name>).
 
 MODOPTIONS_NRM_ORG_TITLE=WHEEL & TAB EDITOR
-MODOPTIONS_NRM_ORG_HELP_1=Up: toolbar | Tab: catalog | Del: remove | Left/Right: tab | Confirm: pick/add
-MODOPTIONS_NRM_ORG_HELP_2=Pick slot or tab (or Up to Remove) | Confirm: place/swap | Cancel: drop
+MODOPTIONS_NRM_ORG_HELP_1=Up: toolbar (+Text/+Catalog) | C: text color | Del: remove | Left/Right: tab | Confirm: move
+MODOPTIONS_NRM_ORG_HELP_2=Pick slot or tab (or Up to Remove/Color) | Confirm: place/swap | Cancel: drop
 MODOPTIONS_NRM_ORG_HELP_CAT=Up/Down: browse | Left/Right: category | Confirm: toggle | Tab/Cancel: back
+MODOPTIONS_NRM_ORG_HELP_TEXT=Type text | Arrows: pick color | Enter: confirm | Esc: cancel
+MODOPTIONS_NRM_ORG_HELP_PLACE=Left/Right: tab | Up/Down: slot | Up bar: + New Tab | Confirm: place | Cancel: discard
+MODOPTIONS_NRM_ORG_TEXT_CREATE_TITLE=CREATE COLORED TEXT EMOTE
+MODOPTIONS_NRM_ORG_TEXT_EDIT_TITLE=EDIT TEXT EMOTE & COLOR
+MODOPTIONS_NRM_ORG_TEXT_EMPTY=Type some emote text first.
 MODOPTIONS_NRM_ORG_EMPTY_WHEEL=Empty Tab
 MODOPTIONS_NRM_ORG_TAB=Tab
 
@@ -69,7 +71,7 @@ MODOPTIONS_NRM_RELOAD_EMOTES=Reload Emotes (emotes.txt)
 MODOPTIONS_NRM_RELOAD_EMOTES_SUB=Reloads emotes and keys from emotes.txt without restart.
 
 MODOPTIONS_NRM_UPDATE_NOW=Check & Update NRM
-MODOPTIONS_NRM_UPDATE_NOW_SUB=Checks GitHub right now, downloads any new version, installs it, and restarts once.
+MODOPTIONS_NRM_UPDATE_NOW_SUB=Checks GitHub right now, installs any new version and restarts (otherwise auto-updates on launch).
 MODOPTIONS_NRM_UPD_CHECKING=Checking...
 MODOPTIONS_NRM_UPD_UP_TO_DATE=Up to date (v{0})
 MODOPTIONS_NRM_UPD_DOWNLOADING=Downloading v{0}...

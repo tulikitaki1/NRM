@@ -82,8 +82,7 @@ namespace NRM
         [SettingSubText("MODOPTIONS_NRM_FIX_MENU_WIDTH_SUB")]
         public bool FixCutOffModOptions { get; set; } = true;
 
-        [SettingName("MODOPTIONS_NRM_CHECK_GITHUB_UPDATES")]
-        [SettingSubText("MODOPTIONS_NRM_CHECK_GITHUB_UPDATES_SUB")]
+        [SettingIgnore]
         public bool CheckGitHubUpdates { get; set; } = true;
 
         [SettingIgnore]

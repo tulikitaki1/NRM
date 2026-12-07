@@ -193,4 +193,65 @@ namespace NRM.Net
             }
         }
     }
+
+    /// <summary>
+    /// Paquete silencioso P2P para propagar el color elegido en emotes de texto hacia otros jugadores con NRM.
+    /// </summary>
+    public sealed class DataNrmEmoteColor : DataType<DataNrmEmoteColor>
+    {
+        static DataNrmEmoteColor()
+        {
+            DataID = "NRM/EmoteColor";
+            DataSource = "NRM";
+        }
+
+        public DataPlayerInfo Player;
+        public byte ProtocolVersion = NrmProtocolConstants.CurrentProtocolVersion;
+        public string Text = string.Empty;
+        public uint ColorRgb;
+
+        public override DataFlags DataFlags => DataFlags.None;
+
+        public override bool FilterHandle(DataContext ctx)
+        {
+            return Player != null &&
+                   ProtocolVersion == NrmProtocolConstants.CurrentProtocolVersion &&
+                   !string.IsNullOrWhiteSpace(Text);
+        }
+
+        public override MetaType[] GenerateMeta(DataContext ctx)
+        {
+            return new MetaType[]
+            {
+                new MetaPlayerUpdate(Player)
+            };
+        }
+
+        public override void FixupMeta(DataContext ctx)
+        {
+            Player = Get<MetaPlayerUpdate>(ctx);
+        }
+
+        protected override void Read(CelesteNetBinaryReader reader)
+        {
+            ProtocolVersion = reader.ReadByte();
+            string raw = reader.ReadNetString() ?? string.Empty;
+            Text = raw.Length > NrmProtocolConstants.MaxEmoteLength
+                ? raw.Substring(0, NrmProtocolConstants.MaxEmoteLength)
+                : raw;
+            ColorRgb = reader.ReadUInt32() & 0x00FFFFFFu;
+        }
+
+        protected override void Write(CelesteNetBinaryWriter writer)
+        {
+            writer.Write(ProtocolVersion);
+            string raw = Text ?? string.Empty;
+            if (raw.Length > NrmProtocolConstants.MaxEmoteLength)
+            {
+                raw = raw.Substring(0, NrmProtocolConstants.MaxEmoteLength);
+            }
+            writer.WriteNetString(raw);
+            writer.Write(ColorRgb & 0x00FFFFFFu);
+        }
+    }
 }

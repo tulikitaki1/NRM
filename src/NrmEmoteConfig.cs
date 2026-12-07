@@ -5,6 +5,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Text;
 using Celeste.Mod;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 
 namespace NRM
@@ -113,6 +114,25 @@ namespace NRM
         {
             Name = name;
             Emotes = emotes;
+        }
+    }
+
+    /// <summary>
+    /// Color predefinido disponible para emotes de texto en NRM.
+    /// </summary>
+    public sealed class NrmTextColorOption
+    {
+        public string NameEs { get; }
+        public string NameEn { get; }
+        public string Hex { get; }
+        public Color Color { get; }
+
+        public NrmTextColorOption(string nameEs, string nameEn, string hex, Color color)
+        {
+            NameEs = nameEs;
+            NameEn = nameEn;
+            Hex = hex;
+            Color = color;
         }
     }
 
@@ -248,8 +268,29 @@ namespace NRM
         public const int PageSize = 8;
         public const int MaxEmotes = 256;
         public const int MaxPages = 32;
+        public const int MaxCustomTextEmoteLength = 40;
         public const int CurrentEmoteCatalogVersion = 5;
         public static readonly int[] SupportedPageSizes = { 8, 12, 16 };
+
+        public static readonly NrmTextColorOption[] TextColorPalette =
+        {
+            new NrmTextColorOption("Blanco", "White", "FFFFFF", new Color(255, 255, 255)),
+            new NrmTextColorOption("Rojo", "Red", "FF5555", new Color(255, 85, 85)),
+            new NrmTextColorOption("Rosa", "Pink", "FF6EC7", new Color(255, 110, 199)),
+            new NrmTextColorOption("Naranja", "Orange", "FF9F43", new Color(255, 159, 67)),
+            new NrmTextColorOption("Dorado", "Gold", "FFD93D", new Color(255, 217, 61)),
+            new NrmTextColorOption("Amarillo", "Yellow", "FCFF59", new Color(252, 255, 89)),
+            new NrmTextColorOption("Lima", "Lime", "84FF54", new Color(132, 255, 84)),
+            new NrmTextColorOption("Verde", "Green", "2ECC71", new Color(46, 204, 113)),
+            new NrmTextColorOption("Menta", "Mint", "34D399", new Color(52, 211, 153)),
+            new NrmTextColorOption("Cian", "Cyan", "38BDF8", new Color(56, 189, 248)),
+            new NrmTextColorOption("Celeste", "Sky Blue", "67E8F9", new Color(103, 232, 249)),
+            new NrmTextColorOption("Azul", "Blue", "60A5FA", new Color(96, 165, 250)),
+            new NrmTextColorOption("Índigo", "Indigo", "818CF8", new Color(129, 140, 248)),
+            new NrmTextColorOption("Morado", "Purple", "C084FC", new Color(192, 132, 252)),
+            new NrmTextColorOption("Magenta", "Magenta", "E879F9", new Color(232, 121, 249)),
+            new NrmTextColorOption("Coral", "Coral", "FB7185", new Color(251, 113, 133))
+        };
         private const string LogTag = "NRM";
         private static readonly TimeSpan HotReloadInterval = TimeSpan.FromSeconds(1);
 
@@ -1878,6 +1919,122 @@ namespace NRM
         }
 
         /// <summary>
+        /// Analiza un emote con prefijo de color (`c:RRGGBB:Texto`).
+        /// </summary>
+        public static bool TryParseColoredTextEmote(string raw, out string plainText, out Color color, out string hex)
+        {
+            plainText = string.Empty;
+            color = Color.White;
+            hex = "FFFFFF";
+
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return false;
+            }
+
+            string trimmed = raw.Trim();
+            if (trimmed.Length < 10 ||
+                !trimmed.StartsWith("c:", StringComparison.OrdinalIgnoreCase) ||
+                trimmed[8] != ':')
+            {
+                return false;
+            }
+
+            string hexPart = trimmed.Substring(2, 6).ToUpperInvariant();
+            if (!uint.TryParse(hexPart, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint rgb))
+            {
+                return false;
+            }
+
+            string body = trimmed.Substring(9).Trim();
+            if (string.IsNullOrEmpty(body))
+            {
+                return false;
+            }
+
+            plainText = body;
+            hex = hexPart;
+            color = new Color((int)((rgb >> 16) & 0xFFu), (int)((rgb >> 8) & 0xFFu), (int)(rgb & 0xFFu));
+            return true;
+        }
+
+        public static string StripTextColorPrefix(string emote)
+        {
+            return TryParseColoredTextEmote(emote, out string plain, out _, out _)
+                ? plain
+                : (emote?.Trim() ?? string.Empty);
+        }
+
+        public static bool IsIconEmoteSyntax(string emote)
+        {
+            if (string.IsNullOrWhiteSpace(emote))
+            {
+                return false;
+            }
+
+            string trimmed = emote.Trim();
+            return trimmed.StartsWith("i:", StringComparison.OrdinalIgnoreCase) ||
+                   trimmed.StartsWith("g:", StringComparison.OrdinalIgnoreCase) ||
+                   trimmed.StartsWith("p:", StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static bool IsTextEmote(string emote)
+        {
+            string plain = StripTextColorPrefix(emote);
+            return !string.IsNullOrWhiteSpace(plain) && !IsIconEmoteSyntax(plain);
+        }
+
+        public static string SanitizeCustomTextEmote(string rawText)
+        {
+            if (string.IsNullOrWhiteSpace(rawText))
+            {
+                return string.Empty;
+            }
+
+            var sb = new StringBuilder(Math.Min(rawText.Length, MaxCustomTextEmoteLength));
+            for (int i = 0; i < rawText.Length; i++)
+            {
+                char ch = rawText[i];
+                if (ch < 32)
+                {
+                    continue;
+                }
+                sb.Append(ch);
+            }
+
+            string cleaned = sb.ToString().Trim();
+            if (cleaned.Length > MaxCustomTextEmoteLength)
+            {
+                cleaned = cleaned.Substring(0, MaxCustomTextEmoteLength).Trim();
+            }
+
+            return cleaned;
+        }
+
+        public static string FormatColoredTextEmote(string rawText, string hexOrNull)
+        {
+            string cleanText = SanitizeCustomTextEmote(rawText);
+            if (string.IsNullOrEmpty(cleanText))
+            {
+                return string.Empty;
+            }
+
+            if (string.IsNullOrWhiteSpace(hexOrNull))
+            {
+                return cleanText;
+            }
+
+            string hex = hexOrNull.Trim().TrimStart('#').ToUpperInvariant();
+            if (hex == "FFFFFF" || hex.Length != 6 ||
+                !uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _))
+            {
+                return cleanText;
+            }
+
+            return $"c:{hex}:{cleanText}";
+        }
+
+        /// <summary>
         /// Formatea un emote para mostrarlo legible y compacto en los menús del juego.
         /// </summary>
         public static string FormatEmoteDisplayName(string emote)
@@ -1887,7 +2044,7 @@ namespace NRM
                 return "(vacío)";
             }
 
-            string trimmed = emote.Trim();
+            string trimmed = StripTextColorPrefix(emote);
             string label;
 
             if (trimmed.StartsWith("p:", StringComparison.OrdinalIgnoreCase))

@@ -34,7 +34,7 @@ namespace NRM
         private static readonly Color AccentRed = Calc.HexToColor("FB7185");
 
         private const int MaxVisibleTabs = 7;
-        private const int ToolbarButtonCount = 4;
+        private const int ToolbarButtonCount = 5;
         private const int CatalogVisibleRows = 8;
 
         private readonly TextMenu _parentMenu;
@@ -54,12 +54,21 @@ namespace NRM
 
         private int _pickedPage = -1;
         private int _pickedSlot = -1;
+        private string _pendingCreatedEmote;
 
         private bool _inCatalogMode;
         private int _catalogCategoryIndex;
         private int _catalogSelectedIndex;
         private int _catalogScrollOffset;
         private int _catalogPreferredSlot = -1;
+
+        private bool _inTextCreatorMode;
+        private bool _textInputSubscribed;
+        private string _textCreatorBuffer = string.Empty;
+        private int _textCreatorColorIndex;
+        private int _textCreatorEditPage = -1;
+        private int _textCreatorEditSlot = -1;
+        private int _textCreatorPreferredSlot = -1;
 
         private float _inputDelay = 0.16f;
         private float _animTime;
@@ -157,6 +166,14 @@ namespace NRM
             MInput.KeyboardData kb = MInput.Keyboard;
             bool tabPressed = kb != null && kb.Pressed(Keys.Tab);
             bool deletePressed = kb != null && (kb.Pressed(Keys.Delete) || kb.Pressed(Keys.Back));
+            bool colorKeyPressed = kb != null && kb.Pressed(Keys.C) && !kb.Check(Keys.LeftControl) && !kb.Check(Keys.RightControl);
+
+            if (_inTextCreatorMode)
+            {
+                UpdateTextCreatorMode(pages, pageSize, kb);
+                ConsumeAllMenuInputs();
+                return;
+            }
 
             if (_inCatalogMode)
             {
@@ -165,7 +182,7 @@ namespace NRM
                 return;
             }
 
-            if (tabPressed && _pickedPage < 0)
+            if (tabPressed && _pickedPage < 0 && string.IsNullOrEmpty(_pendingCreatedEmote))
             {
                 OpenCatalogMode(-1);
                 ConsumeAllMenuInputs();
@@ -174,11 +191,27 @@ namespace NRM
 
             if (_pickedPage >= 0)
             {
-                // Carrying an emote: toolbar has only [Quitar de la pestaña]
-                _toolbarIndex = 0;
+                // Carrying an emote: toolbar has [Quitar] (and [Color] if text emote)
+                bool pickedIsText = NrmEmoteConfig.IsTextEmote(pages[_pickedPage][_pickedSlot]);
+                _toolbarIndex = pickedIsText ? Math.Clamp(_toolbarIndex, 0, 1) : 0;
+            }
+            else if (!string.IsNullOrEmpty(_pendingCreatedEmote))
+            {
+                _toolbarIndex = Math.Clamp(_toolbarIndex, 0, 1);
             }
 
-            if (deletePressed && !_focusToolbar)
+            if (colorKeyPressed && !_focusToolbar && _pickedPage < 0 && string.IsNullOrEmpty(_pendingCreatedEmote))
+            {
+                List<string> curTabForColor = pages[_currentPage];
+                if (_selectedSlot >= 0 && _selectedSlot < curTabForColor.Count && NrmEmoteConfig.IsTextEmote(curTabForColor[_selectedSlot]))
+                {
+                    OpenTextCreatorMode(-1, _currentPage, _selectedSlot, curTabForColor[_selectedSlot]);
+                    ConsumeAllMenuInputs();
+                    return;
+                }
+            }
+
+            if (deletePressed && !_focusToolbar && _pickedPage < 0 && string.IsNullOrEmpty(_pendingCreatedEmote))
             {
                 List<string> curTab = pages[_currentPage];
                 if (_selectedSlot >= 0 && _selectedSlot < curTab.Count)
@@ -202,19 +235,25 @@ namespace NRM
 
             if (_focusToolbar)
             {
+                int activeToolbarCount = !string.IsNullOrEmpty(_pendingCreatedEmote)
+                    ? 2
+                    : (_pickedPage >= 0
+                        ? (NrmEmoteConfig.IsTextEmote(pages[_pickedPage][_pickedSlot]) ? 2 : 1)
+                        : ToolbarButtonCount);
+
                 if (Input.MenuLeft.Pressed)
                 {
-                    if (_pickedPage < 0)
+                    if (activeToolbarCount > 1)
                     {
-                        _toolbarIndex = (_toolbarIndex - 1 + ToolbarButtonCount) % ToolbarButtonCount;
+                        _toolbarIndex = (_toolbarIndex - 1 + activeToolbarCount) % activeToolbarCount;
                         Audio.Play(SFX.ui_main_roll_up);
                     }
                 }
                 else if (Input.MenuRight.Pressed)
                 {
-                    if (_pickedPage < 0)
+                    if (activeToolbarCount > 1)
                     {
-                        _toolbarIndex = (_toolbarIndex + 1) % ToolbarButtonCount;
+                        _toolbarIndex = (_toolbarIndex + 1) % activeToolbarCount;
                         Audio.Play(SFX.ui_main_roll_down);
                     }
                 }
@@ -236,7 +275,14 @@ namespace NRM
                 }
                 else if (Input.MenuCancel.Pressed || Input.ESC.Pressed)
                 {
-                    if (_pickedPage >= 0)
+                    if (!string.IsNullOrEmpty(_pendingCreatedEmote))
+                    {
+                        _pendingCreatedEmote = null;
+                        _focusToolbar = false;
+                        ShowToast("Creación cancelada.");
+                        Audio.Play(SFX.ui_main_button_back);
+                    }
+                    else if (_pickedPage >= 0)
                     {
                         _pickedPage = -1;
                         _pickedSlot = -1;
@@ -292,7 +338,13 @@ namespace NRM
                 }
                 else if (Input.MenuCancel.Pressed || Input.ESC.Pressed)
                 {
-                    if (_pickedPage >= 0)
+                    if (!string.IsNullOrEmpty(_pendingCreatedEmote))
+                    {
+                        _pendingCreatedEmote = null;
+                        ShowToast("Creación cancelada.");
+                        Audio.Play(SFX.ui_main_button_back);
+                    }
+                    else if (_pickedPage >= 0)
                     {
                         _pickedPage = -1;
                         _pickedSlot = -1;
@@ -311,8 +363,54 @@ namespace NRM
 
         private void HandleToolbarConfirm(List<List<string>> pages, int pageSize)
         {
+            if (!string.IsNullOrEmpty(_pendingCreatedEmote))
+            {
+                if (_toolbarIndex == 0)
+                {
+                    if (pages.Count >= NrmEmoteConfig.MaxPages)
+                    {
+                        ShowToast($"Máximo {NrmEmoteConfig.MaxPages} pestañas alcanzado.");
+                        Audio.Play(SFX.ui_main_button_invalid);
+                        return;
+                    }
+
+                    string placed = _pendingCreatedEmote;
+                    List<List<string>> updated = NrmEmoteConfig.AddTab(pages, pageSize);
+                    int newPageIdx = updated.Count - 1;
+                    updated = NrmEmoteConfig.AddOrSetEmoteInTab(updated, newPageIdx, 0, placed, pageSize);
+                    SavePages(updated);
+                    _pendingCreatedEmote = null;
+                    _currentPage = newPageIdx;
+                    _selectedSlot = 0;
+                    _focusToolbar = false;
+                    ShowToast($"Añadido en nueva Pestaña {newPageIdx + 1}: {NrmEmoteConfig.FormatEmoteDisplayName(placed)}");
+                    Audio.Play(SFX.ui_main_button_toggle_on);
+                }
+                else
+                {
+                    _pendingCreatedEmote = null;
+                    _focusToolbar = false;
+                    ShowToast("Creación cancelada.");
+                    Audio.Play(SFX.ui_main_button_back);
+                }
+                return;
+            }
+
             if (_pickedPage >= 0)
             {
+                if (_toolbarIndex == 1 && NrmEmoteConfig.IsTextEmote(pages[_pickedPage][_pickedSlot]))
+                {
+                    string existing = pages[_pickedPage][_pickedSlot];
+                    int editP = _pickedPage;
+                    int editS = _pickedSlot;
+                    _pickedPage = -1;
+                    _pickedSlot = -1;
+                    _focusToolbar = false;
+                    OpenTextCreatorMode(-1, editP, editS, existing);
+                    Audio.Play(SFX.ui_main_button_select);
+                    return;
+                }
+
                 string removed = pages[_pickedPage][_pickedSlot];
                 List<List<string>> updated = NrmEmoteConfig.RemoveEmoteFromTab(pages, _pickedPage, _pickedSlot, pageSize);
                 SavePages(updated);
@@ -334,6 +432,11 @@ namespace NRM
                     break;
 
                 case 1:
+                    OpenTextCreatorMode(-1, -1, -1, null);
+                    Audio.Play(SFX.ui_main_button_select);
+                    break;
+
+                case 2:
                 {
                     if (pages.Count >= NrmEmoteConfig.MaxPages)
                     {
@@ -352,7 +455,7 @@ namespace NRM
                     break;
                 }
 
-                case 2:
+                case 3:
                 {
                     bool hadOnlyOne = pages.Count <= 1;
                     int removedPage = _currentPage + 1;
@@ -365,7 +468,7 @@ namespace NRM
                     break;
                 }
 
-                case 3:
+                case 4:
                 {
                     List<List<string>> updated = NrmEmoteConfig.ClearTab(pages, _currentPage, pageSize);
                     SavePages(updated);
@@ -380,6 +483,20 @@ namespace NRM
         private void HandleSlotConfirm(List<List<string>> pages, int pageSize)
         {
             List<string> curTab = pages[_currentPage];
+
+            if (!string.IsNullOrEmpty(_pendingCreatedEmote))
+            {
+                string placed = _pendingCreatedEmote;
+                int targetSlot = _selectedSlot < curTab.Count ? _selectedSlot : curTab.Count;
+                List<List<string>> updated = NrmEmoteConfig.AddOrSetEmoteInTab(pages, _currentPage, _selectedSlot, placed, pageSize);
+                SavePages(updated);
+                _pendingCreatedEmote = null;
+                _currentPage = Math.Clamp(_currentPage, 0, Math.Max(0, updated.Count - 1));
+                _selectedSlot = Math.Clamp(targetSlot, 0, pageSize - 1);
+                ShowToast($"Añadido a Pestaña {_currentPage + 1}: {NrmEmoteConfig.FormatEmoteDisplayName(placed)}");
+                Audio.Play(SFX.ui_main_button_toggle_on);
+                return;
+            }
 
             if (_pickedPage < 0)
             {
@@ -397,13 +514,13 @@ namespace NRM
                 return;
             }
 
-            List<List<string>> updated = NrmEmoteConfig.MoveOrSwapAcrossTabs(
+            List<List<string>> moved = NrmEmoteConfig.MoveOrSwapAcrossTabs(
                 pages, _pickedPage, _pickedSlot, _currentPage, _selectedSlot, pageSize,
                 out int landedPage, out int landedSlot);
-            SavePages(updated);
+            SavePages(moved);
             _pickedPage = -1;
             _pickedSlot = -1;
-            _currentPage = Math.Clamp(landedPage, 0, Math.Max(0, updated.Count - 1));
+            _currentPage = Math.Clamp(landedPage, 0, Math.Max(0, moved.Count - 1));
             _selectedSlot = Math.Clamp(landedSlot, 0, pageSize - 1);
             Audio.Play(SFX.ui_main_button_select);
         }
@@ -588,6 +705,186 @@ namespace NRM
             }
         }
 
+        private void OpenTextCreatorMode(int preferredSlot, int editPage, int editSlot, string existingEmote)
+        {
+            _inCatalogMode = false;
+            _inTextCreatorMode = true;
+            _focusToolbar = false;
+            _textCreatorPreferredSlot = preferredSlot;
+            _textCreatorEditPage = editPage;
+            _textCreatorEditSlot = editSlot;
+
+            if (!string.IsNullOrWhiteSpace(existingEmote))
+            {
+                if (NrmEmoteConfig.TryParseColoredTextEmote(existingEmote, out string plainText, out _, out string hex))
+                {
+                    _textCreatorBuffer = plainText;
+                    _textCreatorColorIndex = FindColorPaletteIndex(hex);
+                }
+                else
+                {
+                    _textCreatorBuffer = existingEmote.Trim();
+                    _textCreatorColorIndex = 0;
+                }
+            }
+            else
+            {
+                _textCreatorBuffer = string.Empty;
+                _textCreatorColorIndex = 0;
+            }
+
+            if (!_textInputSubscribed)
+            {
+                TextInput.OnInput += OnTextCreatorInput;
+                _textInputSubscribed = true;
+            }
+        }
+
+        private void CloseTextCreatorMode()
+        {
+            _inTextCreatorMode = false;
+            _textCreatorEditPage = -1;
+            _textCreatorEditSlot = -1;
+            _textCreatorPreferredSlot = -1;
+            UnsubscribeTextInput();
+            _inputDelay = 0.12f;
+        }
+
+        private void UnsubscribeTextInput()
+        {
+            if (_textInputSubscribed)
+            {
+                TextInput.OnInput -= OnTextCreatorInput;
+                _textInputSubscribed = false;
+            }
+        }
+
+        private void OnTextCreatorInput(char c)
+        {
+            if (!_inTextCreatorMode)
+            {
+                return;
+            }
+
+            if (c == '\b')
+            {
+                if (_textCreatorBuffer.Length > 0)
+                {
+                    _textCreatorBuffer = _textCreatorBuffer.Substring(0, _textCreatorBuffer.Length - 1);
+                    Audio.Play(SFX.ui_main_roll_up);
+                }
+                return;
+            }
+
+            if (c == '\r' || c == '\n' || c == '\t' || char.IsControl(c))
+            {
+                return;
+            }
+
+            if (_textCreatorBuffer.Length < NrmEmoteConfig.MaxCustomTextEmoteLength)
+            {
+                _textCreatorBuffer += c;
+                Audio.Play(SFX.ui_main_button_lowkey);
+            }
+        }
+
+        private void UpdateTextCreatorMode(List<List<string>> pages, int pageSize, MInput.KeyboardData kb)
+        {
+            int paletteLen = NrmEmoteConfig.TextColorPalette.Length;
+            _textCreatorColorIndex = Math.Clamp(_textCreatorColorIndex, 0, Math.Max(0, paletteLen - 1));
+
+            if (kb == null)
+            {
+                return;
+            }
+
+            if (kb.Pressed(Keys.Escape))
+            {
+                CloseTextCreatorMode();
+                Audio.Play(SFX.ui_main_button_back);
+                return;
+            }
+
+            if ((kb.Check(Keys.LeftControl) || kb.Check(Keys.RightControl)) && kb.Pressed(Keys.V))
+            {
+                string clip = NrmEmoteConfig.SanitizeCustomTextEmote(TextInput.GetClipboardText());
+                if (!string.IsNullOrEmpty(clip))
+                {
+                    string combined = NrmEmoteConfig.SanitizeCustomTextEmote(_textCreatorBuffer + clip);
+                    _textCreatorBuffer = combined;
+                }
+            }
+
+            if (kb.Pressed(Keys.Left))
+            {
+                _textCreatorColorIndex = (_textCreatorColorIndex - 1 + paletteLen) % paletteLen;
+                Audio.Play(SFX.ui_main_roll_up);
+            }
+            else if (kb.Pressed(Keys.Right))
+            {
+                _textCreatorColorIndex = (_textCreatorColorIndex + 1) % paletteLen;
+                Audio.Play(SFX.ui_main_roll_down);
+            }
+            else if (kb.Pressed(Keys.Up))
+            {
+                _textCreatorColorIndex = (_textCreatorColorIndex - 8 + paletteLen) % paletteLen;
+                Audio.Play(SFX.ui_main_roll_up);
+            }
+            else if (kb.Pressed(Keys.Down))
+            {
+                _textCreatorColorIndex = (_textCreatorColorIndex + 8) % paletteLen;
+                Audio.Play(SFX.ui_main_roll_down);
+            }
+            else if (kb.Pressed(Keys.Enter))
+            {
+                string hex = NrmEmoteConfig.TextColorPalette[_textCreatorColorIndex].Hex;
+                string encoded = NrmEmoteConfig.FormatColoredTextEmote(_textCreatorBuffer, hex);
+                if (string.IsNullOrEmpty(encoded))
+                {
+                    ShowToast("MODOPTIONS_NRM_ORG_TEXT_EMPTY".DialogCleanOrNull() ?? "Escribe el texto del emote primero.");
+                    Audio.Play(SFX.ui_main_button_invalid);
+                    return;
+                }
+
+                if (_textCreatorEditPage >= 0 &&
+                    _textCreatorEditPage < pages.Count &&
+                    _textCreatorEditSlot >= 0 &&
+                    _textCreatorEditSlot < pages[_textCreatorEditPage].Count)
+                {
+                    int editP = _textCreatorEditPage;
+                    int editS = _textCreatorEditSlot;
+                    List<List<string>> updated = NrmEmoteConfig.AddOrSetEmoteInTab(pages, editP, editS, encoded, pageSize);
+                    SavePages(updated);
+                    _currentPage = Math.Clamp(editP, 0, Math.Max(0, updated.Count - 1));
+                    _selectedSlot = Math.Clamp(editS, 0, pageSize - 1);
+                    CloseTextCreatorMode();
+                    ShowToast($"Emote actualizado: {NrmEmoteConfig.FormatEmoteDisplayName(encoded)}");
+                    Audio.Play(SFX.ui_main_button_toggle_on);
+                    return;
+                }
+
+                _pendingCreatedEmote = encoded;
+                _focusToolbar = false;
+                List<string> curTab = pages[_currentPage];
+                _selectedSlot = curTab.Count < pageSize ? curTab.Count : 0;
+                CloseTextCreatorMode();
+                ShowToast($"Creado: {NrmEmoteConfig.FormatEmoteDisplayName(encoded)} — elige pestaña y ranura");
+                Audio.Play(SFX.ui_main_button_select);
+            }
+        }
+
+        private static int FindColorPaletteIndex(string hex)
+        {
+            for (int i = 0; i < NrmEmoteConfig.TextColorPalette.Length; i++)
+            {
+                if (string.Equals(NrmEmoteConfig.TextColorPalette[i].Hex, hex, StringComparison.OrdinalIgnoreCase))
+                {
+                    return i;
+                }
+            }
+            return 0;
+        }
+
         public override void Render()
         {
             base.Render();
@@ -611,11 +908,19 @@ namespace NRM
             }
             else
             {
-                RenderToolbar(currentPage, totalPages);
+                RenderToolbar(pages, currentPage, totalPages);
                 RenderSlotCards(pages, currentPage, pageSize);
             }
 
-            RenderCarryingOrToastBanner(pages, pageSize);
+            if (_inTextCreatorMode)
+            {
+                RenderTextCreatorModal();
+            }
+            else
+            {
+                RenderCarryingOrToastBanner(pages, pageSize);
+            }
+
             RenderFooterHelp();
         }
 
@@ -777,33 +1082,85 @@ namespace NRM
                 Color.Black);
         }
 
-        private void RenderToolbar(int currentPage, int totalPages)
+        private void RenderToolbar(List<List<string>> pages, int currentPage, int totalPages)
         {
             const float panelX = 910f;
             const float toolbarY = 160f;
             const float barWidth = 900f;
             const float barHeight = 46f;
 
-            if (_pickedPage >= 0)
+            if (!string.IsNullOrEmpty(_pendingCreatedEmote))
             {
-                Color fill = _focusToolbar ? AccentRed * 0.30f : AccentRed * 0.14f;
-                Color border = _focusToolbar ? AccentRed : AccentRed * 0.55f;
-                Draw.Rect(panelX, toolbarY, barWidth, barHeight, fill);
-                Draw.HollowRect(panelX, toolbarY, barWidth, barHeight, border);
-                ActiveFont.DrawOutline(
-                    _focusToolbar ? "[Confirmar] Quitar emote seleccionado de esta pestaña" : "Arriba o Supr: quitar emote seleccionado",
-                    new Vector2(panelX + barWidth * 0.5f, toolbarY + barHeight * 0.5f),
-                    new Vector2(0.5f, 0.5f),
-                    Vector2.One * 0.46f,
-                    _focusToolbar ? Color.White : AccentRed,
-                    2f,
-                    Color.Black);
+                const float halfGap = 12f;
+                float halfW = (barWidth - halfGap) * 0.5f;
+                string[] pendingLabels = { "+ Pestaña nueva y añadir", "Cancelar nuevo emote" };
+                Color[] pendingColors = { AccentCyan, AccentRed };
+                for (int i = 0; i < 2; i++)
+                {
+                    float bx = panelX + i * (halfW + halfGap);
+                    bool sel = _focusToolbar && _toolbarIndex == i;
+                    Color col = pendingColors[i];
+                    Draw.Rect(bx, toolbarY, halfW, barHeight, sel ? col * 0.28f : col * 0.10f);
+                    Draw.HollowRect(bx, toolbarY, halfW, barHeight, sel ? col : col * 0.50f);
+                    ActiveFont.DrawOutline(
+                        pendingLabels[i],
+                        new Vector2(bx + halfW * 0.5f, toolbarY + barHeight * 0.5f),
+                        new Vector2(0.5f, 0.5f),
+                        Vector2.One * 0.44f,
+                        sel ? Color.White : col,
+                        2f,
+                        Color.Black);
+                }
+                return;
+            }
+
+            if (_pickedPage >= 0 && _pickedPage < pages.Count && _pickedSlot >= 0 && _pickedSlot < pages[_pickedPage].Count)
+            {
+                bool pickedIsText = NrmEmoteConfig.IsTextEmote(pages[_pickedPage][_pickedSlot]);
+                if (!pickedIsText)
+                {
+                    Color fill = _focusToolbar ? AccentRed * 0.30f : AccentRed * 0.14f;
+                    Color border = _focusToolbar ? AccentRed : AccentRed * 0.55f;
+                    Draw.Rect(panelX, toolbarY, barWidth, barHeight, fill);
+                    Draw.HollowRect(panelX, toolbarY, barWidth, barHeight, border);
+                    ActiveFont.DrawOutline(
+                        _focusToolbar ? "[Confirmar] Quitar emote seleccionado de esta pestaña" : "Arriba o Supr: quitar emote seleccionado",
+                        new Vector2(panelX + barWidth * 0.5f, toolbarY + barHeight * 0.5f),
+                        new Vector2(0.5f, 0.5f),
+                        Vector2.One * 0.46f,
+                        _focusToolbar ? Color.White : AccentRed,
+                        2f,
+                        Color.Black);
+                    return;
+                }
+
+                const float halfGap = 12f;
+                float halfW = (barWidth - halfGap) * 0.5f;
+                string[] pickLabels = { "Quitar emote", "Editar texto / color" };
+                Color[] pickColors = { AccentRed, AccentYellow };
+                for (int i = 0; i < 2; i++)
+                {
+                    float bx = panelX + i * (halfW + halfGap);
+                    bool sel = _focusToolbar && _toolbarIndex == i;
+                    Color col = pickColors[i];
+                    Draw.Rect(bx, toolbarY, halfW, barHeight, sel ? col * 0.28f : col * 0.10f);
+                    Draw.HollowRect(bx, toolbarY, halfW, barHeight, sel ? col : col * 0.50f);
+                    ActiveFont.DrawOutline(
+                        pickLabels[i],
+                        new Vector2(bx + halfW * 0.5f, toolbarY + barHeight * 0.5f),
+                        new Vector2(0.5f, 0.5f),
+                        Vector2.One * 0.44f,
+                        sel ? Color.White : col,
+                        2f,
+                        Color.Black);
+                }
                 return;
             }
 
             string[] labels =
             {
                 "+ Catálogo",
+                "+ Texto",
                 "+ Pestaña",
                 "- Pestaña",
                 "Vaciar tab"
@@ -811,9 +1168,10 @@ namespace NRM
             Color[] colors =
             {
                 AccentGreen,
+                AccentYellow,
                 AccentCyan,
                 AccentRed,
-                AccentYellow
+                Color.Orange
             };
 
             const float gap = 12f;
@@ -910,15 +1268,26 @@ namespace NRM
                     }
                     else
                     {
-                        Vector2 textSize = CelesteNetClientFont.Measure(emote);
+                        bool isColored = NrmEmoteConfig.TryParseColoredTextEmote(emote, out string displayText, out Color textCol, out _);
+                        if (!isColored)
+                        {
+                            displayText = emote;
+                            textCol = Color.White;
+                        }
+
+                        Vector2 textSize = CelesteNetClientFont.Measure(displayText);
                         float maxTextWidth = twoColumns ? 185f : 380f;
                         float textScale = textSize.X > 0f ? Math.Min(twoColumns ? 0.34f : 0.38f, maxTextWidth / textSize.X) : 0.34f;
+                        if (isColored)
+                        {
+                            Draw.Rect(boxX - 10f, boxCenter.Y - 6f, 6f, 12f, textCol);
+                        }
                         CelesteNetClientFont.DrawOutline(
-                            emote,
+                            displayText,
                             new Vector2(boxX + 4f, boxCenter.Y),
                             new Vector2(0f, 0.5f),
                             Vector2.One * textScale,
-                            isPicked ? Color.Gold : Color.White,
+                            isPicked ? Color.Gold : textCol,
                             2f,
                             Color.Black);
                     }
@@ -928,7 +1297,7 @@ namespace NRM
                     Draw.Rect(boxX, boxY, boxSize, boxSize, Color.Black * 0.30f);
                     Draw.HollowRect(boxX, boxY, boxSize, boxSize, isSelected ? AccentCyan : Color.White * 0.16f);
                     ActiveFont.DrawOutline(
-                        _pickedPage >= 0 ? "(Vacío)" : "+ Añadir",
+                        !string.IsNullOrEmpty(_pendingCreatedEmote) ? "(Colocar aquí)" : (_pickedPage >= 0 ? "(Vacío)" : "+ Añadir"),
                         new Vector2(boxX + boxSize + 14f, boxCenter.Y),
                         new Vector2(0f, 0.5f),
                         Vector2.One * (twoColumns ? 0.38f : 0.44f),
@@ -946,9 +1315,19 @@ namespace NRM
                 }
                 else if (isSelected)
                 {
-                    if (_pickedPage < 0 && hasEmote)
+                    if (!string.IsNullOrEmpty(_pendingCreatedEmote))
                     {
-                        hintText = twoColumns ? "Mover|Supr" : "Mover | Supr: quitar";
+                        hintText = hasEmote
+                            ? (twoColumns ? "Reemplazar" : "Confirmar: reemplazar aquí")
+                            : (twoColumns ? "Colocar" : "Confirmar: añadir aquí");
+                        hintColor = AccentYellow;
+                    }
+                    else if (_pickedPage < 0 && hasEmote)
+                    {
+                        bool isTextSlot = NrmEmoteConfig.IsTextEmote(curTab[slot]);
+                        hintText = isTextSlot
+                            ? (twoColumns ? "Mov|C|Supr" : "Mover | C: color | Supr")
+                            : (twoColumns ? "Mover|Supr" : "Mover | Supr: quitar");
                         hintColor = AccentGreen;
                     }
                     else if (_pickedPage < 0)
@@ -1126,12 +1505,139 @@ namespace NRM
             return $"#{slot + 1}";
         }
 
+        private void RenderTextCreatorModal()
+        {
+            const float modalW = 920f;
+            const float modalH = 440f;
+            float modalX = (1920f - modalW) * 0.5f;
+            float modalY = (1080f - modalH) * 0.5f - 20f;
+
+            Draw.Rect(0f, 0f, 1920f, 1080f, Color.Black * 0.65f);
+            Draw.Rect(modalX, modalY, modalW, modalH, new Color(18, 20, 30) * 0.96f);
+            Draw.HollowRect(modalX, modalY, modalW, modalH, AccentYellow);
+
+            bool isEdit = _textCreatorEditPage >= 0;
+            string modalTitle = isEdit
+                ? ("MODOPTIONS_NRM_ORG_TEXT_EDIT_TITLE".DialogCleanOrNull() ?? "EDITAR EMOTE DE TEXTO Y COLOR")
+                : ("MODOPTIONS_NRM_ORG_TEXT_CREATE_TITLE".DialogCleanOrNull() ?? "CREAR EMOTE DE TEXTO CON COLOR");
+            ActiveFont.DrawOutline(
+                modalTitle,
+                new Vector2(modalX + modalW * 0.5f, modalY + 40f),
+                new Vector2(0.5f, 0.5f),
+                Vector2.One * 0.72f,
+                AccentYellow,
+                2f,
+                Color.Black);
+
+            NrmTextColorOption activeColor = NrmEmoteConfig.TextColorPalette[
+                Math.Clamp(_textCreatorColorIndex, 0, NrmEmoteConfig.TextColorPalette.Length - 1)];
+
+            // Input box + live colored preview
+            float inputX = modalX + 48f;
+            float inputY = modalY + 90f;
+            float inputW = modalW - 96f;
+            float inputH = 82f;
+            Draw.Rect(inputX, inputY, inputW, inputH, Color.Black * 0.70f);
+            Draw.HollowRect(inputX, inputY, inputW, inputH, activeColor.Color);
+
+            string caret = (_animTime % 1.0f) < 0.55f ? "|" : string.Empty;
+            string previewText = string.IsNullOrEmpty(_textCreatorBuffer) ? "Escribe tu texto..." + caret : _textCreatorBuffer + caret;
+            Color previewColor = string.IsNullOrEmpty(_textCreatorBuffer) ? Color.Gray * 0.7f : activeColor.Color;
+
+            Vector2 measured = CelesteNetClientFont.Measure(previewText);
+            float textScale = measured.X > 0f ? Math.Min(0.62f, (inputW - 44f) / measured.X) : 0.56f;
+            CelesteNetClientFont.DrawOutline(
+                previewText,
+                new Vector2(inputX + inputW * 0.5f, inputY + inputH * 0.5f),
+                new Vector2(0.5f, 0.5f),
+                Vector2.One * textScale,
+                previewColor,
+                2f,
+                Color.Black);
+
+            ActiveFont.DrawOutline(
+                $"{_textCreatorBuffer.Length}/{NrmEmoteConfig.MaxCustomTextEmoteLength}",
+                new Vector2(inputX + inputW - 14f, inputY + inputH + 8f),
+                new Vector2(1f, 0f),
+                Vector2.One * 0.34f,
+                Color.LightGray * 0.85f,
+                1.5f,
+                Color.Black);
+
+            // Color palette (2 rows of 8 swatches)
+            ActiveFont.DrawOutline(
+                $"Color seleccionado: {activeColor.NameEs} (#{activeColor.Hex})",
+                new Vector2(inputX, modalY + 204f),
+                new Vector2(0f, 0.5f),
+                Vector2.One * 0.44f,
+                activeColor.Color,
+                2f,
+                Color.Black);
+
+            const int cols = 8;
+            const float swatchSize = 52f;
+            const float swatchGapX = 18f;
+            const float swatchGapY = 16f;
+            float gridTotalW = cols * swatchSize + (cols - 1) * swatchGapX;
+            float gridStartX = modalX + (modalW - gridTotalW) * 0.5f;
+            float gridStartY = modalY + 236f;
+
+            for (int i = 0; i < NrmEmoteConfig.TextColorPalette.Length; i++)
+            {
+                int col = i % cols;
+                int row = i / cols;
+                float sx = gridStartX + col * (swatchSize + swatchGapX);
+                float sy = gridStartY + row * (swatchSize + swatchGapY);
+                NrmTextColorOption opt = NrmEmoteConfig.TextColorPalette[i];
+                bool isSel = i == _textCreatorColorIndex;
+
+                if (isSel)
+                {
+                    Draw.Rect(sx - 5f, sy - 5f, swatchSize + 10f, swatchSize + 10f, Color.White);
+                }
+                Draw.Rect(sx, sy, swatchSize, swatchSize, opt.Color);
+                Draw.HollowRect(sx, sy, swatchSize, swatchSize, isSel ? Color.Black : Color.White * 0.35f);
+            }
+
+            ActiveFont.DrawOutline(
+                "Escribe normalmente | Flechas: elegir color | Ctrl+V: pegar | Enter: confirmar | Esc: cancelar",
+                new Vector2(modalX + modalW * 0.5f, modalY + modalH - 28f),
+                new Vector2(0.5f, 0.5f),
+                Vector2.One * 0.38f,
+                Color.LightGray,
+                1.5f,
+                Color.Black);
+        }
+
         private void RenderCarryingOrToastBanner(List<List<string>> pages, int pageSize)
         {
             const float bannerW = 760f;
             const float bannerH = 56f;
             float bannerX = 960f - bannerW * 0.5f;
             const float bannerY = 916f;
+
+            if (!string.IsNullOrEmpty(_pendingCreatedEmote))
+            {
+                Draw.Rect(bannerX, bannerY, bannerW, bannerH, Color.Black * 0.90f);
+                Draw.HollowRect(bannerX, bannerY, bannerW, bannerH, AccentYellow);
+
+                ActiveFont.DrawOutline(
+                    "Nuevo emote listo (elige pestaña y ranura):",
+                    new Vector2(bannerX + 24f, bannerY + bannerH * 0.5f),
+                    new Vector2(0f, 0.5f),
+                    Vector2.One * 0.44f,
+                    AccentYellow,
+                    2f,
+                    Color.Black);
+
+                DrawEmotePreview(
+                    _pendingCreatedEmote,
+                    new Vector2(bannerX + bannerW - 110f, bannerY + bannerH * 0.5f),
+                    44f,
+                    _animTime,
+                    Color.White);
+                return;
+            }
 
             if (_pickedPage >= 0 && _pickedPage < pages.Count && _pickedSlot >= 0 && _pickedSlot < pages[_pickedPage].Count)
             {
@@ -1174,7 +1680,17 @@ namespace NRM
         private void RenderFooterHelp()
         {
             string helpLine;
-            if (_inCatalogMode)
+            if (_inTextCreatorMode)
+            {
+                helpLine = "MODOPTIONS_NRM_ORG_HELP_TEXT".DialogCleanOrNull()
+                    ?? "Escribe el texto | Flechas: elegir color | Enter: confirmar | Esc: cancelar";
+            }
+            else if (!string.IsNullOrEmpty(_pendingCreatedEmote))
+            {
+                helpLine = "MODOPTIONS_NRM_ORG_HELP_PLACE".DialogCleanOrNull()
+                    ?? "Izq/Der: pestaña | Arr/Abj: ranura | Arr en barra: + Pestaña nueva | Confirmar: colocar | Cancelar: descartar";
+            }
+            else if (_inCatalogMode)
             {
                 helpLine = "MODOPTIONS_NRM_ORG_HELP_CAT".DialogCleanOrNull()
                     ?? "Arr/Abj: elegir | Izq/Der: categoría | Confirmar: activar/quitar | Tab/Cancelar: volver";
@@ -1182,12 +1698,12 @@ namespace NRM
             else if (_pickedPage >= 0)
             {
                 helpLine = "MODOPTIONS_NRM_ORG_HELP_2".DialogCleanOrNull()
-                    ?? "Elige ranura/pestaña (o Arr para Quitar) | Confirmar: colocar | Cancelar: soltar";
+                    ?? "Elige ranura/pestaña (o Arr para Quitar/Color) | Confirmar: colocar | Cancelar: soltar";
             }
             else
             {
                 helpLine = "MODOPTIONS_NRM_ORG_HELP_1".DialogCleanOrNull()
-                    ?? "Arr: herramientas | Tab/+Catálogo: añadir | Supr: quitar | Izq/Der: pestaña | Confirmar: mover";
+                    ?? "Arr: herramientas (+Texto/+Catálogo) | C: color texto | Supr: quitar | Izq/Der: pestaña | Conf: mover";
             }
 
             ActiveFont.DrawOutline(
@@ -1226,17 +1742,25 @@ namespace NRM
                 }
             }
 
-            Vector2 textSize = CelesteNetClientFont.Measure(safeEmote);
+            bool hasCustomColor = NrmEmoteConfig.TryParseColoredTextEmote(safeEmote, out string plainText, out Color customColor, out _);
+            string displayText = hasCustomColor ? plainText : safeEmote;
+            Color finalTint = hasCustomColor ? customColor * (tint.A / 255f) : tint;
+            if (tint == Color.Gold && hasCustomColor)
+            {
+                finalTint = Color.Lerp(customColor, Color.Gold, 0.35f);
+            }
+
+            Vector2 textSize = CelesteNetClientFont.Measure(displayText);
             float maxTextDim = Math.Max(1f, Math.Max(textSize.X, textSize.Y));
             float textScale = Math.Min(0.44f, targetSize / maxTextDim);
             Vector2 justify = leftAlignedText ? new Vector2(0f, 0.5f) : new Vector2(0.5f, 0.5f);
 
             CelesteNetClientFont.DrawOutline(
-                safeEmote,
+                displayText,
                 position,
                 justify,
                 Vector2.One * textScale,
-                tint,
+                finalTint,
                 2f,
                 Color.Black);
         }
@@ -1277,6 +1801,8 @@ namespace NRM
 
         private void RestoreParentAndHud()
         {
+            UnsubscribeTextInput();
+
             if (_restoredParent)
             {
                 return;

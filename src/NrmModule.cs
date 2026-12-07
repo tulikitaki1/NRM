@@ -48,6 +48,7 @@ namespace NRM
 
             NrmMenuWidthFix.Load();
             NrmChatCommandHook.Load();
+            NrmColoredEmoteRenderer.Load();
             NrmGitHubUpdater.Load();
 
             CelesteNetClientContext.OnCreate += OnClientContextCreated;
@@ -84,6 +85,7 @@ namespace NRM
             }
 
             NrmGitHubUpdater.Unload();
+            NrmColoredEmoteRenderer.Unload();
             NrmChatCommandHook.Unload();
             NrmMenuWidthFix.Unload();
 
