@@ -275,10 +275,17 @@ namespace NRM.Net
                 return;
             }
 
+            uint rgb = data.ColorRgb & 0x00FFFFFFu;
+            if (rgb == 0x00FFFFFFu)
+            {
+                NrmColoredEmoteRenderer.ClearRecentColor(data.Player.ID, data.Text);
+                return;
+            }
+
             Color color = new Color(
-                (int)((data.ColorRgb >> 16) & 0xFFu),
-                (int)((data.ColorRgb >> 8) & 0xFFu),
-                (int)(data.ColorRgb & 0xFFu));
+                (int)((rgb >> 16) & 0xFFu),
+                (int)((rgb >> 8) & 0xFFu),
+                (int)(rgb & 0xFFu));
             NrmColoredEmoteRenderer.RecordRecentColor(data.Player.ID, data.Text, color);
         }
 

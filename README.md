@@ -2,7 +2,12 @@
 
 Mod para **Celeste (Everest + CelesteNet)** que lleva la rueda de emotes de CelesteNet al teclado con soporte completo de personalización, pestañas, organizador en caliente, creación de emotes de texto con paleta de 16 colores sincronizada entre usuarios NRM, copia silenciosa de emotes y actualización automática desde GitHub (`tulikitaki1/NRM`).
 
-## Novedades v1.7.0
+## Novedades recientes
+
+### v1.7.1
+- **Fix de color encima del personaje**: corregido el renderizado en vivo de los emotes de texto con color sobre tu nombre y el de otros usuarios con NRM mediante parche IL directo (`ILHook`) sobre `GhostEmote.Render`.
+
+### v1.7.0
 
 - **Creador de emotes de texto en caliente**: dentro de *Mod Options -> Editar emotes y pestañas*, pulsa **+ Texto** en la barra superior para escribir tu propio emote (como `LMAO`, `ALMOST`, `GG`, etc.), elegir su color y decidir en qué pestaña y ranura añadirlo (o crear una pestaña nueva sobre la marcha).
 - **Paleta de 16 colores sincronizada entre usuarios NRM**:

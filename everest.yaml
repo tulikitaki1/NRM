@@ -1,5 +1,5 @@
 - Name: NRM
-  Version: 1.7.0
+  Version: 1.7.1
   DLL: NRM.dll
   Dependencies:
     - Name: EverestCore

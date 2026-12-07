@@ -1,4 +1,4 @@
-NRM - Navi Rueda Mod v1.7.0 (Dedicado para sol :3)
+NRM - Navi Rueda Mod v1.7.1 (Dedicado para sol :3)
 ======================================================
 
 Rueda de emotes de CelesteNet controlada con teclado, con catálogo completo de
@@ -6,6 +6,9 @@ Rueda de emotes de CelesteNet controlada con teclado, con catálogo completo de
 paleta de 16 colores sincronizada entre usuarios NRM, casillas configurables (8/12/16),
 spam/auto-spam con F, Rainbow de todos los emotes, modo congelar personaje (como T),
 editor completo en caliente, copia silenciosa P2P y actualizaciones desde GitHub.
+
+Novedades v1.7.1:
+- Corregido el renderizado de color en emotes de texto encima del personaje local y de otros usuarios con NRM mediante ILHook directo sobre GhostEmote.Render.
 
 Novedades v1.7.0:
 - Boton "+ Texto" en Editar emotes y pestañas: escribe cualquier emote de texto

@@ -527,7 +527,7 @@ namespace NRM
             bool isColored = NrmEmoteConfig.TryParseColoredTextEmote(trimmed, out string plainText, out Color customColor, out _);
             string wireText = isColored ? plainText : trimmed;
 
-            CelesteNetClientContext ctx = CelesteNetClientModule.Instance?.Context;
+            CelesteNetClientContext ctx = CelesteNetClientModule.Instance?.Context ?? CelesteNetClientModule.Instance?.AnyContext;
             if (ctx?.Client?.IsReady == true)
             {
                 uint localId = ctx.Client.PlayerInfo?.ID ?? 0u;
@@ -539,9 +539,9 @@ namespace NRM
                     }
                     NrmModule.GetActiveNetComponent()?.SendEmoteColor(wireText, customColor);
                 }
-                else if (localId != 0u)
+                else if (localId != 0u && NrmColoredEmoteRenderer.ClearRecentColor(localId, wireText))
                 {
-                    NrmColoredEmoteRenderer.ClearRecentColor(localId, wireText);
+                    NrmModule.GetActiveNetComponent()?.SendEmoteColor(wireText, Color.White);
                 }
 
                 CelesteNetEmoteComponent emoteComp = ctx.Get<CelesteNetEmoteComponent>();

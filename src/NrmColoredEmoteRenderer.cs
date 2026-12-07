@@ -3,12 +3,15 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using Celeste.Mod;
 using Celeste.Mod.CelesteNet;
 using Celeste.Mod.CelesteNet.Client;
 using Celeste.Mod.CelesteNet.Client.Components;
 using Celeste.Mod.CelesteNet.Client.Entities;
 using Celeste.Mod.CelesteNet.DataTypes;
 using Microsoft.Xna.Framework;
+using Mono.Cecil.Cil;
+using MonoMod.Cil;
 using MonoMod.RuntimeDetour;
 using Monocle;
 
@@ -19,7 +22,9 @@ namespace NRM
     /// </summary>
     public static class NrmColoredEmoteRenderer
     {
+        private const string LogTag = "NRM";
         private const double ColorEntryTtlSeconds = 6.0;
+        private const float MaxLazyMatchAgeSeconds = 0.6f;
 
         private sealed class EmoteColorBox
         {
@@ -45,6 +50,14 @@ namespace NRM
 
         private delegate void OrigEmoteHandle(CelesteNetEmoteComponent self, CelesteNetConnection con, DataEmote emoteData);
         private delegate void OrigGhostEmoteRender(GhostEmote self);
+        private delegate void OrigFontDrawOutline(
+            string text,
+            Vector2 position,
+            Vector2 justify,
+            Vector2 scale,
+            Color color,
+            float edgeDepth,
+            Color edgeColor);
         private delegate void OrigFontDraw(
             string text,
             Vector2 position,
@@ -69,10 +82,27 @@ namespace NRM
                 nameof(GhostEmote.Render),
                 BindingFlags.Instance | BindingFlags.Public);
 
+        private static readonly MethodInfo MiFontDrawOutline =
+            typeof(CelesteNetClientFont).GetMethod(
+                nameof(CelesteNetClientFont.DrawOutline),
+                BindingFlags.Public | BindingFlags.Static,
+                null,
+                new[]
+                {
+                    typeof(string),
+                    typeof(Vector2),
+                    typeof(Vector2),
+                    typeof(Vector2),
+                    typeof(Color),
+                    typeof(float),
+                    typeof(Color)
+                },
+                null);
+
         private static readonly MethodInfo MiFontDraw =
             typeof(CelesteNetClientFont).GetMethod(
                 nameof(CelesteNetClientFont.Draw),
-                BindingFlags.Public | BindingFlags.Static,
+                BindingFlags.NonPublic | BindingFlags.Static,
                 null,
                 new[]
                 {
@@ -98,9 +128,17 @@ namespace NRM
         private static Color? _activeRenderColorOverride;
 
         private static Hook _emoteHandleHook;
+        private static ILHook _ghostEmoteRenderIlHook;
         private static Hook _ghostEmoteRenderHook;
+        private static Hook _fontDrawOutlineHook;
         private static Hook _fontDrawHook;
         private static bool _hooksInstalled;
+
+        internal static uint TestLocalPlayerIdOverride { get; set; }
+
+        public static bool IsIlPatchApplied { get; private set; }
+        public static bool IsHookActive =>
+            IsIlPatchApplied || (_ghostEmoteRenderHook != null && _fontDrawOutlineHook != null);
 
         public static void Load()
         {
@@ -114,14 +152,30 @@ namespace NRM
                 _emoteHandleHook = new Hook(MiEmoteHandle, HookEmoteHandle);
             }
 
-            if (MiGhostEmoteRender != null && _ghostEmoteRenderHook == null)
+            IsIlPatchApplied = false;
+            if (MiGhostEmoteRender != null && _ghostEmoteRenderIlHook == null)
             {
-                _ghostEmoteRenderHook = new Hook(MiGhostEmoteRender, HookGhostEmoteRender);
+                _ghostEmoteRenderIlHook = new ILHook(MiGhostEmoteRender, ILGhostEmoteRender);
             }
 
-            if (MiFontDraw != null && _fontDrawHook == null)
+            // Respaldo por si una futura versión de CelesteNet cambia el IL de GhostEmote.Render.
+            if (!IsIlPatchApplied)
             {
-                _fontDrawHook = new Hook(MiFontDraw, HookFontDraw);
+                Celeste.Mod.Logger.Log(Celeste.Mod.LogLevel.Warn, LogTag, "ILHook sobre GhostEmote.Render no encontró el patrón esperado; usando hooks de respaldo.");
+                if (MiGhostEmoteRender != null && _ghostEmoteRenderHook == null)
+                {
+                    _ghostEmoteRenderHook = new Hook(MiGhostEmoteRender, HookGhostEmoteRender);
+                }
+
+                if (MiFontDrawOutline != null && _fontDrawOutlineHook == null)
+                {
+                    _fontDrawOutlineHook = new Hook(MiFontDrawOutline, HookFontDrawOutline);
+                }
+
+                if (MiFontDraw != null && _fontDrawHook == null)
+                {
+                    _fontDrawHook = new Hook(MiFontDraw, HookFontDraw);
+                }
             }
 
             _hooksInstalled = true;
@@ -137,8 +191,15 @@ namespace NRM
             _emoteHandleHook?.Dispose();
             _emoteHandleHook = null;
 
+            _ghostEmoteRenderIlHook?.Dispose();
+            _ghostEmoteRenderIlHook = null;
+            IsIlPatchApplied = false;
+
             _ghostEmoteRenderHook?.Dispose();
             _ghostEmoteRenderHook = null;
+
+            _fontDrawOutlineHook?.Dispose();
+            _fontDrawOutlineHook = null;
 
             _fontDrawHook?.Dispose();
             _fontDrawHook = null;
@@ -192,15 +253,15 @@ namespace NRM
             return true;
         }
 
-        public static void ClearRecentColor(uint playerId, string plainText)
+        public static bool ClearRecentColor(uint playerId, string plainText)
         {
             string trimmed = NrmEmoteConfig.StripTextColorPrefix(plainText);
             if (string.IsNullOrWhiteSpace(trimmed))
             {
-                return;
+                return false;
             }
 
-            RecentColors.TryRemove(BuildKey(playerId, trimmed), out _);
+            return RecentColors.TryRemove(BuildKey(playerId, trimmed), out _);
         }
 
         public static void TagGhostEmote(GhostEmote emote, Color color)
@@ -212,6 +273,35 @@ namespace NRM
 
             EmoteColors.Remove(emote);
             EmoteColors.Add(emote, new EmoteColorBox(color));
+        }
+
+        public static Color ResolveRenderColor(Color defaultColor, GhostEmote self)
+        {
+            if (self == null || GhostEmote.IsIcon(self.Value))
+            {
+                return defaultColor;
+            }
+
+            if (EmoteColors.TryGetValue(self, out EmoteColorBox box))
+            {
+                return box.Color;
+            }
+
+            if (self.Time <= MaxLazyMatchAgeSeconds &&
+                TryResolveTrackingPlayerId(self.Tracking, out uint ownerId) &&
+                TryLookupRecentColor(ownerId, self.Value, out Color resolved))
+            {
+                EmoteColors.Add(self, new EmoteColorBox(resolved));
+                return resolved;
+            }
+
+            if (self.Time > MaxLazyMatchAgeSeconds)
+            {
+                // Fija blanco definitivo para emotes antiguos sin color y evita teñirlos retroactivamente.
+                EmoteColors.Add(self, new EmoteColorBox(defaultColor));
+            }
+
+            return defaultColor;
         }
 
         private static string BuildKey(uint playerId, string plainText)
@@ -232,6 +322,22 @@ namespace NRM
                 {
                     RecentColors.TryRemove(kv.Key, out _);
                 }
+            }
+        }
+
+        private static void ILGhostEmoteRender(ILContext il)
+        {
+            ILCursor cursor = new ILCursor(il);
+            if (cursor.TryGotoNext(
+                    MoveType.Before,
+                    i => i.MatchCall(typeof(CelesteNetClientFont), nameof(CelesteNetClientFont.DrawOutline))) &&
+                cursor.TryGotoPrev(
+                    MoveType.After,
+                    i => i.MatchCall(typeof(Color), "get_White")))
+            {
+                cursor.Emit(OpCodes.Ldarg_0);
+                cursor.EmitDelegate<Func<Color, GhostEmote, Color>>(ResolveRenderColor);
+                IsIlPatchApplied = true;
             }
         }
 
@@ -267,8 +373,10 @@ namespace NRM
                 return;
             }
 
-            CelesteNetClientContext ctx = CelesteNetClientModule.Instance?.AnyContext;
-            uint localId = ctx?.Client?.PlayerInfo?.ID ?? 0u;
+            CelesteNetClientContext ctx = CelesteNetClientModule.Instance?.Context ?? CelesteNetClientModule.Instance?.AnyContext;
+            uint localId = TestLocalPlayerIdOverride != 0u
+                ? TestLocalPlayerIdOverride
+                : (ctx?.Client?.PlayerInfo?.ID ?? 0u);
             Entity expectedTracking = null;
 
             if (localId != 0u && playerId == localId)
@@ -283,6 +391,11 @@ namespace NRM
             foreach (Entity entity in scene.Entities)
             {
                 if (entity is not GhostEmote ge)
+                {
+                    continue;
+                }
+
+                if (EmoteColors.TryGetValue(ge, out _))
                 {
                     continue;
                 }
@@ -306,29 +419,15 @@ namespace NRM
 
         private static void HookGhostEmoteRender(OrigGhostEmoteRender orig, GhostEmote self)
         {
-            if (self == null || GhostEmote.IsIcon(self.Value))
+            Color resolved = ResolveRenderColor(Color.White, self);
+            if (resolved == Color.White)
             {
                 orig(self);
                 return;
             }
 
-            if (!EmoteColors.TryGetValue(self, out EmoteColorBox box))
-            {
-                if (TryResolveTrackingPlayerId(self.Tracking, out uint ownerId) &&
-                    TryLookupRecentColor(ownerId, self.Value, out Color resolved))
-                {
-                    box = new EmoteColorBox(resolved);
-                    EmoteColors.Add(self, box);
-                }
-                else
-                {
-                    orig(self);
-                    return;
-                }
-            }
-
             Color? prev = _activeRenderColorOverride;
-            _activeRenderColorOverride = box.Color;
+            _activeRenderColorOverride = resolved;
             try
             {
                 orig(self);
@@ -347,31 +446,57 @@ namespace NRM
                 return false;
             }
 
-            CelesteNetClientContext ctx = CelesteNetClientModule.Instance?.AnyContext;
-            if (ctx == null)
-            {
-                return false;
-            }
+            CelesteNetClientContext ctx = CelesteNetClientModule.Instance?.Context ?? CelesteNetClientModule.Instance?.AnyContext;
 
             if (tracking is Celeste.Player)
             {
-                playerId = ctx.Client?.PlayerInfo?.ID ?? 0u;
+                playerId = TestLocalPlayerIdOverride != 0u
+                    ? TestLocalPlayerIdOverride
+                    : (ctx?.Client?.PlayerInfo?.ID ?? 0u);
                 return playerId != 0u;
             }
 
-            if (tracking is Ghost ghost && ctx.Main?.Ghosts != null)
+            if (tracking is Ghost ghost)
             {
-                foreach (KeyValuePair<uint, Ghost> kv in ctx.Main.Ghosts)
+                if (ghost.PlayerInfo != null && ghost.PlayerInfo.ID != 0u)
                 {
-                    if (ReferenceEquals(kv.Value, ghost))
+                    playerId = ghost.PlayerInfo.ID;
+                    return true;
+                }
+
+                if (ctx?.Main?.Ghosts != null)
+                {
+                    foreach (KeyValuePair<uint, Ghost> kv in ctx.Main.Ghosts)
                     {
-                        playerId = kv.Key;
-                        return playerId != 0u;
+                        if (ReferenceEquals(kv.Value, ghost))
+                        {
+                            playerId = kv.Key;
+                            return playerId != 0u;
+                        }
                     }
                 }
             }
 
             return false;
+        }
+
+        private static void HookFontDrawOutline(
+            OrigFontDrawOutline orig,
+            string text,
+            Vector2 position,
+            Vector2 justify,
+            Vector2 scale,
+            Color color,
+            float edgeDepth,
+            Color edgeColor)
+        {
+            if (_activeRenderColorOverride.HasValue)
+            {
+                float alphaFactor = color.A / 255f;
+                color = _activeRenderColorOverride.Value * alphaFactor;
+            }
+
+            orig(text, position, justify, scale, color, edgeDepth, edgeColor);
         }
 
         private static void HookFontDraw(

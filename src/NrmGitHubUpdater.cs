@@ -125,7 +125,7 @@ namespace NRM.Updater
                 {
                     Timeout = TimeSpan.FromSeconds(25)
                 };
-                string modVer = meta.VersionString ?? "1.7.0";
+                string modVer = meta.VersionString ?? "1.7.1";
                 client.DefaultRequestHeaders.UserAgent.ParseAdd($"NRM-Updater/{modVer}");
                 client.DefaultRequestHeaders.TryAddWithoutValidation("Cache-Control", "no-cache");
 
@@ -204,7 +204,7 @@ namespace NRM.Updater
             Dictionary<string, ModUpdateInfo> updates = orig();
             updates ??= new Dictionary<string, ModUpdateInfo>(StringComparer.Ordinal);
 
-            string modVer = NrmModule.Instance?.Metadata?.VersionString ?? "1.7.0";
+            string modVer = NrmModule.Instance?.Metadata?.VersionString ?? "1.7.1";
             string[] urls = { PrimaryUpdateManifestUrl, SecondaryUpdateManifestUrl, FallbackUpdateManifestUrl };
             string lastError = null;
 
@@ -400,7 +400,7 @@ namespace NRM.Updater
                     {
                         Timeout = TimeSpan.FromSeconds(25)
                     };
-                    string modVer = meta.VersionString ?? "1.7.0";
+                    string modVer = meta.VersionString ?? "1.7.1";
                     client.DefaultRequestHeaders.UserAgent.ParseAdd($"NRM-Updater/{modVer}");
                     client.DefaultRequestHeaders.TryAddWithoutValidation("Cache-Control", "no-cache");
 
