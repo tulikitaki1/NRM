@@ -102,11 +102,28 @@ namespace NRM
     }
 
     /// <summary>
-    /// Resultado de analizar un archivo emotes.txt (emotes y teclas configuradas).
+    /// Categoría de emotes disponibles en el catálogo integrado de NRM.
+    /// </summary>
+    public sealed class NrmCatalogCategory
+    {
+        public string Name { get; }
+        public string[] Emotes { get; }
+
+        public NrmCatalogCategory(string name, string[] emotes)
+        {
+            Name = name;
+            Emotes = emotes;
+        }
+    }
+
+    /// <summary>
+    /// Resultado de analizar un archivo emotes.txt (emotes, pestañas explícitas y teclas configuradas).
     /// </summary>
     public sealed class NrmParsedConfig
     {
         public string[] Emotes { get; }
+        public string[][] Pages { get; }
+        public bool HasExplicitPages { get; }
         public Keys[] OpenKeys { get; }
         public Keys[] CancelKeys { get; }
         public Keys[] NavUpKeys { get; }
@@ -136,8 +153,47 @@ namespace NRM
             bool hasExplicitOpenKeys,
             bool hasExplicitCancelKeys,
             string[] warnings)
+            : this(
+                emotes,
+                Array.Empty<string[]>(),
+                false,
+                openKeys,
+                cancelKeys,
+                navUpKeys,
+                navDownKeys,
+                navLeftKeys,
+                navRightKeys,
+                prevPageKeys,
+                nextPageKeys,
+                spamEmoteKeys,
+                rainbowEmoteKeys,
+                hasExplicitOpenKeys,
+                hasExplicitCancelKeys,
+                warnings)
+        {
+        }
+
+        public NrmParsedConfig(
+            string[] emotes,
+            string[][] pages,
+            bool hasExplicitPages,
+            Keys[] openKeys,
+            Keys[] cancelKeys,
+            Keys[] navUpKeys,
+            Keys[] navDownKeys,
+            Keys[] navLeftKeys,
+            Keys[] navRightKeys,
+            Keys[] prevPageKeys,
+            Keys[] nextPageKeys,
+            Keys[] spamEmoteKeys,
+            Keys[] rainbowEmoteKeys,
+            bool hasExplicitOpenKeys,
+            bool hasExplicitCancelKeys,
+            string[] warnings)
         {
             Emotes = emotes;
+            Pages = pages ?? Array.Empty<string[]>();
+            HasExplicitPages = hasExplicitPages;
             OpenKeys = openKeys;
             CancelKeys = cancelKeys;
             NavUpKeys = navUpKeys;
@@ -191,7 +247,8 @@ namespace NRM
 
         public const int PageSize = 8;
         public const int MaxEmotes = 256;
-        public const int CurrentEmoteCatalogVersion = 4;
+        public const int MaxPages = 32;
+        public const int CurrentEmoteCatalogVersion = 5;
         public static readonly int[] SupportedPageSizes = { 8, 12, 16 };
         private const string LogTag = "NRM";
         private static readonly TimeSpan HotReloadInterval = TimeSpan.FromSeconds(1);
@@ -369,6 +426,186 @@ namespace NRM
             "g:objects/kevinspc/pc"
         };
 
+        /// <summary>
+        /// Rueda inicial limpia (1 pestaña de 8 emotes) para usuarios nuevos o reinicio base;
+        /// el resto se añade al gusto desde el Editor de Rueda y Catálogo.
+        /// </summary>
+        public static readonly string[] StarterEmotes =
+        {
+            "i:collectables/heartgem/0/spin",
+            "i:collectables/strawberry",
+            "Hi!",
+            "GG",
+            "p:madeline/normal04",
+            "p:ghost/scoff03",
+            "p:theo/yolo03 theo/yolo02 theo/yolo01 theo/yolo02 END",
+            "p:granny/laugh"
+        };
+
+        public static readonly NrmCatalogCategory[] CatalogCategories =
+        {
+            new NrmCatalogCategory("Clásicos", new[]
+            {
+                "i:collectables/heartgem/0/spin",
+                "i:collectables/strawberry",
+                "Hi!",
+                "Too slow!",
+                "GG",
+                "Almost",
+                "p:madeline/normal04",
+                "p:ghost/scoff03",
+                "p:theo/yolo03 theo/yolo02 theo/yolo01 theo/yolo02 END",
+                "p:granny/laugh",
+                "p:theo/wtf",
+                "p:theo/nailedit"
+            }),
+            new NrmCatalogCategory("Madeline", new[]
+            {
+                "p:madeline/normal04",
+                "p:madeline/angry",
+                "p:madeline/determined",
+                "p:madeline/distracted",
+                "p:madeline/panic",
+                "p:madeline/deadpan",
+                "p:madeline/peaceful",
+                "p:madeline/sad",
+                "p:madeline/sadder",
+                "p:madeline/surprised",
+                "p:madeline/together",
+                "p:madeline/togetherZoom",
+                "p:madeline/upset"
+            }),
+            new NrmCatalogCategory("Badeline", new[]
+            {
+                "p:ghost/scoff03",
+                "p:ghost/normal",
+                "p:ghost/angry",
+                "p:ghost/angryAlt",
+                "p:ghost/concerned",
+                "p:ghost/freakA",
+                "p:ghost/freakB",
+                "p:ghost/freakC",
+                "p:ghost/sad",
+                "p:ghost/serious",
+                "p:ghost/sigh",
+                "p:ghost/upset",
+                "p:ghost/worried",
+                "p:ghost/worriedAlt",
+                "p:ghost/yell"
+            }),
+            new NrmCatalogCategory("Theo", new[]
+            {
+                "p:theo/yolo03 theo/yolo02 theo/yolo01 theo/yolo02 END",
+                "p:theo/wtf",
+                "p:theo/nailedit",
+                "p:theo/normal",
+                "p:theo/excited",
+                "p:theo/serious",
+                "p:theo/thinking",
+                "p:theo/worried"
+            }),
+            new NrmCatalogCategory("Granny", new[]
+            {
+                "p:granny/laugh",
+                "p:granny/normal",
+                "p:granny/mock",
+                "p:granny/creepA04 granny/creepA05 granny/creepA06 granny/creepA07 granny/creepA08 granny/creepA00 END",
+                "p:granny/creepB04 granny/creepB05 granny/creepB06 granny/creepB07 granny/creepB08 granny/creepB00 END"
+            }),
+            new NrmCatalogCategory("Oshiro y Otros", new[]
+            {
+                "p:oshiro/lostcontrol",
+                "p:oshiro/normal",
+                "p:oshiro/drama",
+                "p:oshiro/nervous",
+                "p:oshiro/serious",
+                "p:oshiro/sidehappy",
+                "p:oshiro/sidesuspicious",
+                "p:oshiro/sideworried",
+                "p:oshiro/worried",
+                "p:mom/normal",
+                "p:mom/concerned",
+                "p:exph/normal",
+                "p:selfie",
+                "p:selfieCampfire",
+                "p:selfieGondola",
+                "p:hug1 hug2 END",
+                "p:final1 final2 final3 final4 final5 END"
+            }),
+            new NrmCatalogCategory("Coleccionables", new[]
+            {
+                "i:collectables/heartgem/0/spin",
+                "i:collectables/heartgem/1/spin",
+                "i:collectables/heartgem/2/spin",
+                "i:collectables/heartgem/3/FakeHeart",
+                "i:collectables/strawberry",
+                "i:collectables/goldberry",
+                "i:collectables/cassette",
+                "i:collectables/dashes",
+                "i:collectables/skullBlue",
+                "i:collectables/skullRed",
+                "i:collectables/skullGold",
+                "i:feather/feather",
+                "i:assistmode",
+                "i:cs_variantmode",
+                "i:pico8",
+                "i:save/saveIcon",
+                "i:emoji/celestenet_idle",
+                "i:emoji/celestenet_warning",
+                "i:emoji/celestenet_debugmap",
+                "g:collectables/strawberry/wings",
+                "g:collectables/strawberry/seed",
+                "g:collectables/goldberry/idle",
+                "g:collectables/goldberry/wings",
+                "g:collectables/ghostberry/idle",
+                "g:collectables/ghostberry/wings",
+                "g:collectables/ghostgoldberry/idle",
+                "g:collectables/ghostgoldberry/wings",
+                "g:collectables/moonBerry/normal",
+                "g:collectables/moonBerry/ghost",
+                "g:collectables/cassette/idle",
+                "g:collectables/key/idle",
+                "g:collectables/summitgems/0/gem",
+                "g:collectables/summitgems/1/gem",
+                "g:collectables/summitgems/2/gem",
+                "g:collectables/summitgems/3/gem",
+                "g:collectables/summitgems/4/gem",
+                "g:collectables/summitgems/5/gem"
+            }),
+            new NrmCatalogCategory("Personajes", new[]
+            {
+                "g:characters/bird/fly",
+                "g:characters/bird/HoverStressed",
+                "g:characters/theoCrystal/idle",
+                "g:characters/oldlady/laugh",
+                "g:characters/oshiro/boss",
+                "g:characters/badeline/laugh",
+                "g:characters/badeline/orb",
+                "g:characters/monsters/predator"
+            }),
+            new NrmCatalogCategory("Objetos", new[]
+            {
+                "g:objects/puffer/idle",
+                "g:objects/puffer/alert",
+                "g:objects/puffer/explode",
+                "g:objects/glider/idle",
+                "g:objects/glider/death",
+                "g:objects/crushblock/idle_face",
+                "g:objects/crushblock/hurt",
+                "g:objects/flyFeather/idle",
+                "g:objects/refill/idle",
+                "g:objects/refillTwo/idle",
+                "g:objects/booster/booster",
+                "g:objects/booster/boosterRed",
+                "g:objects/Bumper/Idle",
+                "g:objects/Bumper/Evil",
+                "g:objects/campfire/fire",
+                "g:objects/touchswitch/icon",
+                "g:objects/heartdoor/icon",
+                "g:objects/kevinspc/pc"
+            })
+        };
+
         private static readonly HashSet<string> OpenKeyDirectives = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "@tecla_abrir",
@@ -510,18 +747,20 @@ namespace NRM
             "@tecla_rainbow = ninguna\n" +
             "#\n" +
             "# Cada línea no vacía (que no empiece con '#' ni '@') es un emote en la rueda.\n" +
-            "# Orden horario empezando por la derecha (1..8). Si pones más de 8, usa pestañas.\n" +
-            "# Cambia cualquier texto (ej. \"Hi!\" -> \"Hola!\") o añade/elimina líneas.\n" +
+            "# Usa '@pestana' en su propia línea para separar pestañas personalizadas.\n" +
+            "# Orden horario empezando por la derecha (1..8). Puedes añadir/quitar emotes y pestañas en Mod Options.\n" +
             "# Si un emote empieza con '#' o '@', escríbelo como \\#texto o \\@texto.\n" +
             "# ==============================================================================\n\n" +
-            string.Join("\n", DefaultEmotes) + "\n";
+            string.Join("\n", StarterEmotes) + "\n";
 
         private EverestModuleMetadata _metadata;
         private string _diskConfigPath;
         private DateTime _lastWriteTimeUtc = DateTime.MinValue;
         private DateTime _lastCheckUtc = DateTime.MinValue;
 
-        public string[] Emotes { get; private set; } = (string[])DefaultEmotes.Clone();
+        public string[] Emotes { get; private set; } = (string[])StarterEmotes.Clone();
+        public string[][] Pages { get; private set; } = { (string[])StarterEmotes.Clone() };
+        public bool HasExplicitPages { get; private set; } = true;
         public Keys[] OpenKeys { get; private set; } = (Keys[])DefaultOpenKeys.Clone();
         public Keys[] CancelKeys { get; private set; } = (Keys[])DefaultCancelKeys.Clone();
         public Keys[] NavUpKeys { get; private set; } = (Keys[])DefaultNavUpKeys.Clone();
@@ -537,7 +776,7 @@ namespace NRM
         public bool HasWritableDiskConfig => !string.IsNullOrEmpty(_diskConfigPath) && File.Exists(_diskConfigPath);
         public DateTime DiskConfigLastWriteTimeUtc => _lastWriteTimeUtc;
         public string DiskConfigPath => _diskConfigPath;
-        public int TotalPages => Math.Max(1, (Emotes.Length + PageSize - 1) / PageSize);
+        public int TotalPages => HasExplicitPages ? Math.Max(1, Pages.Length) : Math.Max(1, (Emotes.Length + PageSize - 1) / PageSize);
         public string ConfigSourceDescription { get; private set; } = "Predeterminados";
 
         public event Action OnConfigChanged;
@@ -622,7 +861,9 @@ namespace NRM
                 Logger.Log(LogLevel.Warn, LogTag, $"No se pudo leer emotes.txt, usando predeterminados: {ex.Message}");
             }
 
-            Emotes = (string[])DefaultEmotes.Clone();
+            Emotes = (string[])StarterEmotes.Clone();
+            Pages = new[] { (string[])StarterEmotes.Clone() };
+            HasExplicitPages = true;
             OpenKeys = (Keys[])DefaultOpenKeys.Clone();
             CancelKeys = (Keys[])DefaultCancelKeys.Clone();
             NavUpKeys = (Keys[])DefaultNavUpKeys.Clone();
@@ -716,17 +957,19 @@ namespace NRM
         }
 
         /// <summary>
-        /// Actualiza la lista activa de emotes (por reordenamiento o copia P2P) y la persiste en emotes.txt.
+        /// Actualiza la lista activa de emotes (modo plano o copia P2P) y la persiste en emotes.txt.
         /// </summary>
         public bool SetEmotes(IList<string> emotes, bool persistToDisk)
         {
             string[] sanitized = SanitizeEmoteList(emotes);
-            if (sanitized.Length == 0)
+            if (sanitized.Length == 0 && !HasExplicitPages)
             {
-                sanitized = (string[])DefaultEmotes.Clone();
+                sanitized = (string[])StarterEmotes.Clone();
             }
 
             Emotes = sanitized;
+            HasExplicitPages = false;
+            Pages = Array.Empty<string[]>();
 
             if (persistToDisk && !string.IsNullOrEmpty(_diskConfigPath))
             {
@@ -753,6 +996,508 @@ namespace NRM
 
             Logger.Log(LogLevel.Info, LogTag, $"Emotes actualizados ({Emotes.Length} en {TotalPages} pestañas).");
             return true;
+        }
+
+        /// <summary>
+        /// Actualiza la estructura explícita de pestañas y emotes (preservando pestañas vacías o parciales) y opcionalmente la guarda en emotes.txt.
+        /// </summary>
+        public bool SetPages(IReadOnlyList<IReadOnlyList<string>> pages, int pageSize, bool persistToDisk)
+        {
+            int effectiveSize = SanitizePageSize(pageSize);
+            List<List<string>> normalized = NormalizePages(pages, effectiveSize);
+            string[][] pageArrays = new string[normalized.Count][];
+            for (int i = 0; i < normalized.Count; i++)
+            {
+                pageArrays[i] = normalized[i].ToArray();
+            }
+
+            Pages = pageArrays;
+            HasExplicitPages = true;
+            Emotes = FlattenPages(normalized);
+
+            if (persistToDisk && !string.IsNullOrEmpty(_diskConfigPath))
+            {
+                try
+                {
+                    if (!File.Exists(_diskConfigPath) && IsUnpackedDirectory())
+                    {
+                        File.WriteAllText(_diskConfigPath, DefaultTemplate, new UTF8Encoding(false));
+                    }
+
+                    if (File.Exists(_diskConfigPath))
+                    {
+                        string existing = File.ReadAllText(_diskConfigPath, Encoding.UTF8);
+                        string updated = RewritePages(existing, normalized);
+                        File.WriteAllText(_diskConfigPath, updated, new UTF8Encoding(false));
+                        _lastWriteTimeUtc = File.GetLastWriteTimeUtc(_diskConfigPath);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Logger.Log(LogLevel.Warn, LogTag, $"No se pudieron guardar las pestañas en emotes.txt: {ex.Message}");
+                }
+            }
+
+            Logger.Log(LogLevel.Info, LogTag, $"Pestañas actualizadas ({Pages.Length} pestañas, {Emotes.Length} emotes).");
+            return true;
+        }
+
+        public List<List<string>> GetEditablePages(int pageSize)
+        {
+            int effectiveSize = SanitizePageSize(pageSize);
+            if (HasExplicitPages && Pages != null && Pages.Length > 0)
+            {
+                var copy = new List<List<string>>(Pages.Length);
+                for (int p = 0; p < Pages.Length; p++)
+                {
+                    string[] src = Pages[p] ?? Array.Empty<string>();
+                    var tab = new List<string>(Math.Min(effectiveSize, src.Length));
+                    for (int i = 0; i < src.Length && tab.Count < effectiveSize; i++)
+                    {
+                        string clean = RepairUnsafeEmote(src[i]);
+                        if (!string.IsNullOrEmpty(clean))
+                        {
+                            tab.Add(clean);
+                        }
+                    }
+                    copy.Add(tab);
+                }
+                return copy;
+            }
+
+            return BuildPagesFromFlat(Emotes, effectiveSize);
+        }
+
+        public static List<List<string>> BuildPagesFromFlat(IReadOnlyList<string> flat, int pageSize)
+        {
+            int effectiveSize = SanitizePageSize(pageSize);
+            var pages = new List<List<string>>();
+            if (flat != null && flat.Count > 0)
+            {
+                List<string> cur = null;
+                for (int i = 0; i < flat.Count && pages.Count < MaxPages; i++)
+                {
+                    string clean = RepairUnsafeEmote(flat[i]);
+                    if (string.IsNullOrEmpty(clean))
+                    {
+                        continue;
+                    }
+
+                    if (cur == null || cur.Count >= effectiveSize)
+                    {
+                        if (pages.Count >= MaxPages)
+                        {
+                            break;
+                        }
+                        cur = new List<string>(effectiveSize);
+                        pages.Add(cur);
+                    }
+                    cur.Add(clean);
+                }
+            }
+
+            if (pages.Count == 0)
+            {
+                pages.Add(new List<string>());
+            }
+
+            return pages;
+        }
+
+        public static string[] FlattenPages(IReadOnlyList<IReadOnlyList<string>> pages)
+        {
+            if (pages == null || pages.Count == 0)
+            {
+                return Array.Empty<string>();
+            }
+
+            var flat = new List<string>();
+            for (int p = 0; p < pages.Count; p++)
+            {
+                IReadOnlyList<string> tab = pages[p];
+                if (tab == null)
+                {
+                    continue;
+                }
+
+                for (int i = 0; i < tab.Count && flat.Count < MaxEmotes; i++)
+                {
+                    string clean = RepairUnsafeEmote(tab[i]);
+                    if (!string.IsNullOrEmpty(clean))
+                    {
+                        flat.Add(clean);
+                    }
+                }
+            }
+
+            return flat.ToArray();
+        }
+
+        private static List<List<string>> NormalizePages(IReadOnlyList<IReadOnlyList<string>> pages, int pageSize)
+        {
+            var result = new List<List<string>>();
+            if (pages != null)
+            {
+                for (int p = 0; p < pages.Count && result.Count < MaxPages; p++)
+                {
+                    IReadOnlyList<string> src = pages[p];
+                    var tab = new List<string>();
+                    if (src != null)
+                    {
+                        for (int i = 0; i < src.Count && tab.Count < pageSize; i++)
+                        {
+                            string clean = RepairUnsafeEmote(src[i]);
+                            if (!string.IsNullOrEmpty(clean))
+                            {
+                                tab.Add(clean);
+                            }
+                        }
+                    }
+                    result.Add(tab);
+                }
+            }
+
+            if (result.Count == 0)
+            {
+                result.Add(new List<string>());
+            }
+
+            return result;
+        }
+
+        public static List<List<string>> AddTab(IReadOnlyList<IReadOnlyList<string>> pages, int pageSize = PageSize)
+        {
+            List<List<string>> result = NormalizePages(pages, SanitizePageSize(pageSize));
+            if (result.Count < MaxPages)
+            {
+                result.Add(new List<string>());
+            }
+            return result;
+        }
+
+        public static List<List<string>> RemoveTab(IReadOnlyList<IReadOnlyList<string>> pages, int pageIndex, int pageSize = PageSize)
+        {
+            List<List<string>> result = NormalizePages(pages, SanitizePageSize(pageSize));
+            if (result.Count <= 1)
+            {
+                result[0].Clear();
+                return result;
+            }
+
+            int clamped = Math.Clamp(pageIndex, 0, result.Count - 1);
+            result.RemoveAt(clamped);
+            return result;
+        }
+
+        public static List<List<string>> ClearTab(IReadOnlyList<IReadOnlyList<string>> pages, int pageIndex, int pageSize = PageSize)
+        {
+            List<List<string>> result = NormalizePages(pages, SanitizePageSize(pageSize));
+            int clamped = Math.Clamp(pageIndex, 0, result.Count - 1);
+            result[clamped].Clear();
+            return result;
+        }
+
+        public static List<List<string>> AddOrSetEmoteInTab(
+            IReadOnlyList<IReadOnlyList<string>> pages,
+            int pageIndex,
+            int slotIndex,
+            string emote,
+            int pageSize = PageSize)
+        {
+            int effectiveSize = SanitizePageSize(pageSize);
+            List<List<string>> result = NormalizePages(pages, effectiveSize);
+            string clean = RepairUnsafeEmote(emote);
+            if (string.IsNullOrEmpty(clean))
+            {
+                return result;
+            }
+
+            int clampedPage = Math.Clamp(pageIndex, 0, result.Count - 1);
+            List<string> tab = result[clampedPage];
+            if (slotIndex >= 0 && slotIndex < tab.Count)
+            {
+                tab[slotIndex] = clean;
+            }
+            else if (tab.Count < effectiveSize)
+            {
+                tab.Add(clean);
+            }
+
+            return result;
+        }
+
+        public static List<List<string>> RemoveEmoteFromTab(
+            IReadOnlyList<IReadOnlyList<string>> pages,
+            int pageIndex,
+            int slotIndex,
+            int pageSize = PageSize)
+        {
+            List<List<string>> result = NormalizePages(pages, SanitizePageSize(pageSize));
+            int clampedPage = Math.Clamp(pageIndex, 0, result.Count - 1);
+            List<string> tab = result[clampedPage];
+            if (slotIndex >= 0 && slotIndex < tab.Count)
+            {
+                tab.RemoveAt(slotIndex);
+            }
+            return result;
+        }
+
+        public static List<List<string>> ToggleEmoteInTab(
+            IReadOnlyList<IReadOnlyList<string>> pages,
+            int pageIndex,
+            string emote,
+            int pageSize,
+            int preferredSlot,
+            out bool added)
+        {
+            int effectiveSize = SanitizePageSize(pageSize);
+            List<List<string>> result = NormalizePages(pages, effectiveSize);
+            added = false;
+            string clean = RepairUnsafeEmote(emote);
+            if (string.IsNullOrEmpty(clean))
+            {
+                return result;
+            }
+
+            int clampedPage = Math.Clamp(pageIndex, 0, result.Count - 1);
+            List<string> tab = result[clampedPage];
+            int existingIdx = tab.FindIndex(x => string.Equals(RepairUnsafeEmote(x), clean, StringComparison.Ordinal));
+            if (existingIdx >= 0)
+            {
+                tab.RemoveAt(existingIdx);
+                added = false;
+                return result;
+            }
+
+            if (tab.Count < effectiveSize)
+            {
+                if (preferredSlot >= 0 && preferredSlot < tab.Count)
+                {
+                    tab.Insert(preferredSlot, clean);
+                }
+                else
+                {
+                    tab.Add(clean);
+                }
+                added = true;
+            }
+            return result;
+        }
+
+        public static int FindEmoteTabIndex(IReadOnlyList<IReadOnlyList<string>> pages, string emote)
+        {
+            if (pages == null)
+            {
+                return -1;
+            }
+
+            string clean = RepairUnsafeEmote(emote);
+            if (string.IsNullOrEmpty(clean))
+            {
+                return -1;
+            }
+
+            for (int p = 0; p < pages.Count; p++)
+            {
+                IReadOnlyList<string> tab = pages[p];
+                if (tab == null)
+                {
+                    continue;
+                }
+
+                for (int i = 0; i < tab.Count; i++)
+                {
+                    if (string.Equals(RepairUnsafeEmote(tab[i]), clean, StringComparison.Ordinal))
+                    {
+                        return p;
+                    }
+                }
+            }
+
+            return -1;
+        }
+
+        public static List<List<string>> MoveOrSwapAcrossTabs(
+            IReadOnlyList<IReadOnlyList<string>> pages,
+            int fromPage,
+            int fromSlot,
+            int toPage,
+            int toSlot,
+            int pageSize,
+            out int landedPage,
+            out int landedSlot)
+        {
+            int effectiveSize = SanitizePageSize(pageSize);
+            List<List<string>> result = NormalizePages(pages, effectiveSize);
+            landedPage = fromPage;
+            landedSlot = fromSlot;
+
+            if (fromPage < 0 || fromPage >= result.Count || toPage < 0 || toPage >= result.Count)
+            {
+                return result;
+            }
+
+            List<string> srcTab = result[fromPage];
+            List<string> dstTab = result[toPage];
+            if (fromSlot < 0 || fromSlot >= srcTab.Count)
+            {
+                return result;
+            }
+
+            if (fromPage == toPage)
+            {
+                if (toSlot >= 0 && toSlot < srcTab.Count)
+                {
+                    string tmp = srcTab[fromSlot];
+                    srcTab[fromSlot] = srcTab[toSlot];
+                    srcTab[toSlot] = tmp;
+                    landedPage = toPage;
+                    landedSlot = toSlot;
+                }
+                else
+                {
+                    string item = srcTab[fromSlot];
+                    srcTab.RemoveAt(fromSlot);
+                    srcTab.Add(item);
+                    landedPage = toPage;
+                    landedSlot = srcTab.Count - 1;
+                }
+                return result;
+            }
+
+            if (toSlot >= 0 && toSlot < dstTab.Count)
+            {
+                string tmp = srcTab[fromSlot];
+                srcTab[fromSlot] = dstTab[toSlot];
+                dstTab[toSlot] = tmp;
+                landedPage = toPage;
+                landedSlot = toSlot;
+            }
+            else if (dstTab.Count < effectiveSize)
+            {
+                string item = srcTab[fromSlot];
+                srcTab.RemoveAt(fromSlot);
+                dstTab.Add(item);
+                landedPage = toPage;
+                landedSlot = dstTab.Count - 1;
+            }
+
+            return result;
+        }
+
+        public static string RewritePages(string existingContent, IReadOnlyList<IReadOnlyList<string>> pages)
+        {
+            var tokens = new List<string>();
+            if (pages != null)
+            {
+                for (int p = 0; p < pages.Count; p++)
+                {
+                    if (p > 0)
+                    {
+                        tokens.Add("@pestana");
+                    }
+
+                    IReadOnlyList<string> tab = pages[p];
+                    if (tab == null)
+                    {
+                        continue;
+                    }
+
+                    for (int i = 0; i < tab.Count; i++)
+                    {
+                        string clean = RepairUnsafeEmote(tab[i]);
+                        if (!string.IsNullOrEmpty(clean))
+                        {
+                            tokens.Add(clean);
+                        }
+                    }
+                }
+            }
+
+            string lineEnding = existingContent != null && existingContent.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+            string normalized = (existingContent ?? string.Empty).TrimStart('\uFEFF').Replace("\r\n", "\n").Replace('\r', '\n');
+            string[] sourceLines = normalized.Split('\n');
+            int lineCount = sourceLines.Length;
+            if (normalized.EndsWith("\n", StringComparison.Ordinal) && lineCount > 0 && sourceLines[lineCount - 1].Length == 0)
+            {
+                lineCount--;
+            }
+
+            var headerLines = new List<string>();
+            var trailingLines = new List<string>();
+            bool seenBody = false;
+            int lastBodyIndex = -1;
+
+            for (int i = 0; i < lineCount; i++)
+            {
+                string t = sourceLines[i].Trim();
+                bool isBodyToken = IsPageMarkerLine(t) ||
+                    (t.Length > 0 && !t.StartsWith("#", StringComparison.Ordinal) && !(t.StartsWith("@", StringComparison.Ordinal) && TrySplitDirective(t, out _, out _)));
+                if (isBodyToken)
+                {
+                    lastBodyIndex = i;
+                }
+            }
+
+            for (int i = 0; i < lineCount; i++)
+            {
+                string raw = sourceLines[i];
+                string t = raw.Trim();
+                bool isBodyToken = IsPageMarkerLine(t) ||
+                    (t.Length > 0 && !t.StartsWith("#", StringComparison.Ordinal) && !(t.StartsWith("@", StringComparison.Ordinal) && TrySplitDirective(t, out _, out _)));
+
+                if (isBodyToken)
+                {
+                    seenBody = true;
+                    continue;
+                }
+
+                if (!seenBody || i < lastBodyIndex)
+                {
+                    if (!seenBody || t.StartsWith("@", StringComparison.Ordinal))
+                    {
+                        headerLines.Add(raw);
+                    }
+                }
+                else
+                {
+                    trailingLines.Add(raw);
+                }
+            }
+
+            if (headerLines.Count > 0 && headerLines[headerLines.Count - 1].Trim().Length > 0)
+            {
+                headerLines.Add(string.Empty);
+            }
+
+            var output = new List<string>(headerLines.Count + tokens.Count + trailingLines.Count);
+            output.AddRange(headerLines);
+            for (int i = 0; i < tokens.Count; i++)
+            {
+                string tk = tokens[i];
+                if (tk != "@pestana" && (tk.StartsWith("#", StringComparison.Ordinal) || tk.StartsWith("@", StringComparison.Ordinal)))
+                {
+                    tk = "\\" + tk;
+                }
+                output.Add(tk);
+            }
+            output.AddRange(trailingLines);
+            return string.Join(lineEnding, output) + lineEnding;
+        }
+
+        private static bool IsPageMarkerLine(string trimmedLine)
+        {
+            if (string.IsNullOrEmpty(trimmedLine) || trimmedLine[0] != '@')
+            {
+                return false;
+            }
+
+            return trimmedLine.Equals("@pestana", StringComparison.OrdinalIgnoreCase) ||
+                   trimmedLine.Equals("@pestaña", StringComparison.OrdinalIgnoreCase) ||
+                   trimmedLine.Equals("@nueva_pestana", StringComparison.OrdinalIgnoreCase) ||
+                   trimmedLine.Equals("@nueva_pestaña", StringComparison.OrdinalIgnoreCase) ||
+                   trimmedLine.Equals("@tab", StringComparison.OrdinalIgnoreCase) ||
+                   trimmedLine.Equals("@page", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>
@@ -1218,6 +1963,11 @@ namespace NRM
         /// </summary>
         public int GetTotalPages(int pageSize)
         {
+            if (HasExplicitPages && Pages != null && Pages.Length > 0)
+            {
+                return Pages.Length;
+            }
+
             int effectiveSize = SanitizePageSize(pageSize);
             return Math.Max(1, (Emotes.Length + effectiveSize - 1) / effectiveSize);
         }
@@ -1271,12 +2021,26 @@ namespace NRM
         /// </summary>
         public string[] GetPageEmotes(int pageIndex, int pageSize)
         {
+            int effectiveSize = SanitizePageSize(pageSize);
+            if (HasExplicitPages && Pages != null && Pages.Length > 0)
+            {
+                int normExplicit = ((pageIndex % Pages.Length) + Pages.Length) % Pages.Length;
+                string[] tab = Pages[normExplicit] ?? Array.Empty<string>();
+                int sliceCount = Math.Min(effectiveSize, tab.Length);
+                if (sliceCount == 0)
+                {
+                    return Array.Empty<string>();
+                }
+                var explicitSlice = new string[sliceCount];
+                Array.Copy(tab, 0, explicitSlice, 0, sliceCount);
+                return explicitSlice;
+            }
+
             if (Emotes.Length == 0)
             {
                 return Array.Empty<string>();
             }
 
-            int effectiveSize = SanitizePageSize(pageSize);
             int totalPages = GetTotalPages(effectiveSize);
             int normalizedPage = ((pageIndex % totalPages) + totalPages) % totalPages;
             int start = normalizedPage * effectiveSize;
@@ -1296,7 +2060,7 @@ namespace NRM
         }
 
         /// <summary>
-        /// Parsea emotes y directivas de teclas desde emotes.txt.
+        /// Parsea emotes, marcadores de pestañas (@pestana) y directivas de teclas desde emotes.txt.
         /// </summary>
         public static NrmParsedConfig ParseConfig(string content)
         {
@@ -1307,12 +2071,14 @@ namespace NRM
 
             if (string.IsNullOrWhiteSpace(content))
             {
-                return BuildParsedConfig((string[])DefaultEmotes.Clone(), slotKeys, false, false, Array.Empty<string>());
+                return BuildParsedConfig((string[])StarterEmotes.Clone(), new[] { (string[])StarterEmotes.Clone() }, true, slotKeys, false, false, Array.Empty<string>());
             }
 
             string normalized = content.TrimStart('\uFEFF').Replace("\r\n", "\n").Replace('\r', '\n');
             string[] lines = normalized.Split('\n');
             var emotes = new List<string>(lines.Length);
+            var explicitPages = new List<List<string>> { new List<string>() };
+            bool hasExplicitPages = false;
 
             foreach (string rawLine in lines)
             {
@@ -1329,6 +2095,17 @@ namespace NRM
                     if (!string.IsNullOrWhiteSpace(trimmed))
                     {
                         emotes.Add(trimmed);
+                        explicitPages[explicitPages.Count - 1].Add(trimmed);
+                    }
+                    continue;
+                }
+
+                if (IsPageMarkerLine(trimmed))
+                {
+                    hasExplicitPages = true;
+                    if (explicitPages.Count < MaxPages)
+                    {
+                        explicitPages.Add(new List<string>());
                     }
                     continue;
                 }
@@ -1369,11 +2146,23 @@ namespace NRM
                     continue;
                 }
 
-                emotes.Add(RepairUnsafeEmote(trimmed));
+                string cleanEmote = RepairUnsafeEmote(trimmed);
+                emotes.Add(cleanEmote);
+                explicitPages[explicitPages.Count - 1].Add(cleanEmote);
             }
 
-            string[] finalEmotes = emotes.Count > 0 ? emotes.ToArray() : (string[])DefaultEmotes.Clone();
-            return BuildParsedConfig(finalEmotes, slotKeys, hasExplicitOpen, hasExplicitCancel, warnings.ToArray());
+            if (hasExplicitPages)
+            {
+                string[][] pageArr = new string[explicitPages.Count][];
+                for (int i = 0; i < explicitPages.Count; i++)
+                {
+                    pageArr[i] = explicitPages[i].ToArray();
+                }
+                return BuildParsedConfig(emotes.ToArray(), pageArr, true, slotKeys, hasExplicitOpen, hasExplicitCancel, warnings.ToArray());
+            }
+
+            string[] finalEmotes = emotes.Count > 0 ? emotes.ToArray() : (string[])StarterEmotes.Clone();
+            return BuildParsedConfig(finalEmotes, Array.Empty<string[]>(), false, slotKeys, hasExplicitOpen, hasExplicitCancel, warnings.ToArray());
         }
 
         /// <summary>
@@ -1564,6 +2353,8 @@ namespace NRM
 
         private static NrmParsedConfig BuildParsedConfig(
             string[] emotes,
+            string[][] pages,
+            bool hasExplicitPages,
             Keys[][] slotKeys,
             bool hasExplicitOpen,
             bool hasExplicitCancel,
@@ -1571,6 +2362,8 @@ namespace NRM
         {
             return new NrmParsedConfig(
                 emotes,
+                pages,
+                hasExplicitPages,
                 slotKeys[SlotOpen],
                 slotKeys[SlotCancel],
                 slotKeys[SlotNavUp],
@@ -1594,6 +2387,8 @@ namespace NRM
         private void ApplyParsedConfig(NrmParsedConfig parsed)
         {
             Emotes = parsed.Emotes;
+            Pages = parsed.Pages ?? Array.Empty<string[]>();
+            HasExplicitPages = parsed.HasExplicitPages;
             OpenKeys = parsed.OpenKeys;
             CancelKeys = parsed.CancelKeys;
             NavUpKeys = parsed.NavUpKeys;

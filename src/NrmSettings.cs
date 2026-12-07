@@ -96,6 +96,12 @@ namespace NRM
         public List<string> SavedEmotes { get; set; } = new List<string>();
 
         [SettingIgnore]
+        public bool HasCustomPages { get; set; }
+
+        [SettingIgnore]
+        public List<List<string>> SavedPages { get; set; } = new List<List<string>>();
+
+        [SettingIgnore]
         public int AppliedEmoteCatalogVersion { get; set; }
 
         [SettingName("MODOPTIONS_NRM_KEY_OPEN")]

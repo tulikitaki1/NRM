@@ -37,15 +37,17 @@ MODOPTIONS_NRM_FIX_MENU_WIDTH_SUB=Stops long mod text from clipping Mod Options 
 MODOPTIONS_NRM_CHECK_GITHUB_UPDATES=Auto-Update from GitHub
 MODOPTIONS_NRM_CHECK_GITHUB_UPDATES_SUB=Checks GitHub for newer NRM releases on game launch.
 
-MODOPTIONS_NRM_ORGANIZE_EMOTES=Organize Wheel Emotes
-MODOPTIONS_NRM_ORGANIZE_EMOTES_SUB=Reorder emotes or move them across tabs live in-game.
+MODOPTIONS_NRM_ORGANIZE_EMOTES=Edit Wheel & Tabs
+MODOPTIONS_NRM_ORGANIZE_EMOTES_SUB=Add/remove emotes from the catalog, create/delete tabs, and reorder live.
 
 MODOPTIONS_NRM_COPY_PLAYER_EMOTES=Copy Player Emotes
 MODOPTIONS_NRM_COPY_PLAYER_EMOTES_SUB=Copy missing emotes from another NRM player (or /pr <name>).
 
-MODOPTIONS_NRM_ORG_TITLE=ORGANIZE EMOTES
-MODOPTIONS_NRM_ORG_HELP_1=Up/Down: select | Left/Right: tab | Confirm: pick | Cancel: exit
-MODOPTIONS_NRM_ORG_HELP_2=Pick slot or tab | Confirm: place/swap | Cancel: drop
+MODOPTIONS_NRM_ORG_TITLE=WHEEL & TAB EDITOR
+MODOPTIONS_NRM_ORG_HELP_1=Up: toolbar | Tab: catalog | Del: remove | Left/Right: tab | Confirm: pick/add
+MODOPTIONS_NRM_ORG_HELP_2=Pick slot or tab (or Up to Remove) | Confirm: place/swap | Cancel: drop
+MODOPTIONS_NRM_ORG_HELP_CAT=Up/Down: browse | Left/Right: category | Confirm: toggle | Tab/Cancel: back
+MODOPTIONS_NRM_ORG_EMPTY_WHEEL=Empty Tab
 MODOPTIONS_NRM_ORG_TAB=Tab
 
 MODOPTIONS_NRM_COPY_TITLE=COPY EMOTES (NRM)
@@ -65,3 +67,13 @@ MODOPTIONS_NRM_KEY_RAINBOW=Rainbow All Emotes
 
 MODOPTIONS_NRM_RELOAD_EMOTES=Reload Emotes (emotes.txt)
 MODOPTIONS_NRM_RELOAD_EMOTES_SUB=Reloads emotes and keys from emotes.txt without restart.
+
+MODOPTIONS_NRM_UPDATE_NOW=Check & Update NRM
+MODOPTIONS_NRM_UPDATE_NOW_SUB=Checks GitHub right now, downloads any new version, installs it, and restarts once.
+MODOPTIONS_NRM_UPD_CHECKING=Checking...
+MODOPTIONS_NRM_UPD_UP_TO_DATE=Up to date (v{0})
+MODOPTIONS_NRM_UPD_DOWNLOADING=Downloading v{0}...
+MODOPTIONS_NRM_UPD_INSTALLING=Installing...
+MODOPTIONS_NRM_UPD_RESTARTING=Restarting game...
+MODOPTIONS_NRM_UPD_ZIP_ONLY=Requires ZIP install
+MODOPTIONS_NRM_UPD_FAILED=Update check failed

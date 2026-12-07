@@ -152,10 +152,66 @@ namespace NRM
                 return;
             }
 
+            if (EmoteConfig.HasExplicitPages && emotes != null)
+            {
+                int pageSize = NrmEmoteConfig.SanitizePageSize(Settings?.WheelSlotsPerPage ?? NrmEmoteConfig.PageSize);
+                List<List<string>> pages = EmoteConfig.GetEditablePages(pageSize);
+                var existing = new HashSet<string>(EmoteConfig.Emotes, StringComparer.Ordinal);
+
+                for (int i = 0; i < emotes.Count; i++)
+                {
+                    string clean = NrmEmoteConfig.RepairUnsafeEmote(emotes[i]);
+                    if (string.IsNullOrEmpty(clean) || !existing.Add(clean))
+                    {
+                        continue;
+                    }
+
+                    if (pages.Count == 0 || pages[pages.Count - 1].Count >= pageSize)
+                    {
+                        if (pages.Count >= NrmEmoteConfig.MaxPages)
+                        {
+                            break;
+                        }
+                        pages.Add(new List<string>());
+                    }
+
+                    pages[pages.Count - 1].Add(clean);
+                }
+
+                ApplyPagesAndPersist(pages);
+                return;
+            }
+
             EmoteConfig.SetEmotes(emotes, persistToDisk: true);
             NrmSettings settings = Settings;
             if (settings != null)
             {
+                settings.HasCustomPages = false;
+                settings.SavedPages = new List<List<string>>();
+                settings.SavedEmotes = new List<string>(EmoteConfig.Emotes);
+                settings.HasCustomSavedEmotes = true;
+                SaveSettings();
+            }
+        }
+
+        /// <summary>
+        /// Aplica la estructura explícita de pestañas del editor y la persiste en emotes.txt y en ajustes del juego.
+        /// </summary>
+        public void ApplyPagesAndPersist(IReadOnlyList<IReadOnlyList<string>> pages)
+        {
+            if (EmoteConfig == null)
+            {
+                return;
+            }
+
+            int pageSize = NrmEmoteConfig.SanitizePageSize(Settings?.WheelSlotsPerPage ?? NrmEmoteConfig.PageSize);
+            EmoteConfig.SetPages(pages, pageSize, persistToDisk: true);
+
+            NrmSettings settings = Settings;
+            if (settings != null)
+            {
+                settings.SavedPages = EmoteConfig.GetEditablePages(pageSize);
+                settings.HasCustomPages = true;
                 settings.SavedEmotes = new List<string>(EmoteConfig.Emotes);
                 settings.HasCustomSavedEmotes = true;
                 SaveSettings();
@@ -174,6 +230,25 @@ namespace NRM
                     onOff.OnValueChange += _ => SaveSettings();
                 }
             }
+
+            string updateLabel = "MODOPTIONS_NRM_UPDATE_NOW".DialogCleanOrNull() ?? "Buscar y actualizar NRM";
+            string updateDesc = "MODOPTIONS_NRM_UPDATE_NOW_SUB".DialogCleanOrNull()
+                ?? "Busca la última versión de NRM en GitHub, la instala y reinicia el juego en un solo clic.";
+
+            var updateButton = new TextMenu.Button(updateLabel);
+            menu.Add(updateButton);
+            updateButton.AddDescription(menu, updateDesc);
+            updateButton.Pressed(() =>
+            {
+                NrmGitHubUpdater.TriggerInGameUpdateCheck(status =>
+                {
+                    MainThreadHelper.Schedule(() =>
+                    {
+                        updateButton.Label = status;
+                        menu.RecalculateSize();
+                    });
+                });
+            });
         }
 
         /// <summary>
@@ -300,7 +375,18 @@ namespace NRM
                 NrmSettings settings = Settings;
                 if (settings != null && EmoteConfig != null)
                 {
+                    int pageSize = NrmEmoteConfig.SanitizePageSize(settings.WheelSlotsPerPage);
                     settings.SavedEmotes = new List<string>(EmoteConfig.Emotes);
+                    if (EmoteConfig.HasExplicitPages)
+                    {
+                        settings.SavedPages = EmoteConfig.GetEditablePages(pageSize);
+                        settings.HasCustomPages = true;
+                    }
+                    else
+                    {
+                        settings.HasCustomPages = false;
+                        settings.SavedPages = new List<List<string>>();
+                    }
                 }
 
                 SaveSettings();
@@ -315,19 +401,24 @@ namespace NRM
                 return;
             }
 
+            int pageSize = NrmEmoteConfig.SanitizePageSize(settings.WheelSlotsPerPage);
             DateTime? emotesTimeUtc = EmoteConfig.HasWritableDiskConfig
                 ? EmoteConfig.DiskConfigLastWriteTimeUtc
                 : (DateTime?)null;
 
             bool preferSettingsOnStartup = ShouldPreferSettingsOverConfigOnStartup(
-                settings.HasCustomInGameKeys || settings.HasCustomSavedEmotes,
+                settings.HasCustomInGameKeys || settings.HasCustomSavedEmotes || settings.HasCustomPages,
                 EmoteConfig.HasWritableDiskConfig,
                 TryGetSettingsFileWriteTimeUtc(),
                 emotesTimeUtc);
 
             if (preferSettingsOnStartup)
             {
-                if (settings.HasCustomSavedEmotes && settings.SavedEmotes != null && settings.SavedEmotes.Count > 0)
+                if (settings.HasCustomPages && settings.SavedPages != null && settings.SavedPages.Count > 0)
+                {
+                    EmoteConfig.SetPages(settings.SavedPages, pageSize, persistToDisk: EmoteConfig.HasWritableDiskConfig);
+                }
+                else if (settings.HasCustomSavedEmotes && settings.SavedEmotes != null && settings.SavedEmotes.Count > 0)
                 {
                     EmoteConfig.SetEmotes(settings.SavedEmotes, persistToDisk: EmoteConfig.HasWritableDiskConfig);
                 }
@@ -349,7 +440,12 @@ namespace NRM
                 return;
             }
 
-            if (settings.HasCustomSavedEmotes)
+            if (EmoteConfig.HasExplicitPages)
+            {
+                settings.SavedPages = EmoteConfig.GetEditablePages(pageSize);
+                settings.HasCustomPages = true;
+            }
+            if (settings.HasCustomSavedEmotes || EmoteConfig.HasExplicitPages)
             {
                 settings.SavedEmotes = new List<string>(EmoteConfig.Emotes);
             }
@@ -370,19 +466,32 @@ namespace NRM
                 return;
             }
 
-            string[] repaired = NrmEmoteConfig.RepairUnsafeEmotes(EmoteConfig.Emotes, out int repairedCount);
-            string[] merged = NrmEmoteConfig.MergeCatalogEmotes(
-                repaired,
-                NrmEmoteConfig.DefaultEmotes,
-                out int addedCount);
+            int pageSize = NrmEmoteConfig.SanitizePageSize(settings.WheelSlotsPerPage);
 
-            if (repairedCount > 0 || addedCount > 0)
+            if (EmoteConfig.HasExplicitPages && (settings.HasCustomPages || settings.HasCustomSavedEmotes))
             {
-                EmoteConfig.SetEmotes(merged, persistToDisk: EmoteConfig.HasWritableDiskConfig);
+                List<List<string>> currentPages = EmoteConfig.GetEditablePages(pageSize);
+                EmoteConfig.SetPages(currentPages, pageSize, persistToDisk: EmoteConfig.HasWritableDiskConfig);
+                settings.SavedPages = EmoteConfig.GetEditablePages(pageSize);
+                settings.HasCustomPages = true;
+                settings.SavedEmotes = new List<string>(EmoteConfig.Emotes);
             }
-
-            if (settings.HasCustomSavedEmotes)
+            else if (settings.HasCustomSavedEmotes)
             {
+                string[] repaired = NrmEmoteConfig.RepairUnsafeEmotes(EmoteConfig.Emotes, out int repairedCount);
+                if (repairedCount > 0)
+                {
+                    EmoteConfig.SetEmotes(repaired, persistToDisk: EmoteConfig.HasWritableDiskConfig);
+                }
+                settings.SavedEmotes = new List<string>(EmoteConfig.Emotes);
+            }
+            else
+            {
+                // Usuarios que venían del catálogo completo por defecto pasan a la rueda inicial limpia (1 pestaña);
+                // luego añaden o quitan los emotes y pestañas que quieran desde el Editor.
+                EmoteConfig.SetPages(new[] { NrmEmoteConfig.StarterEmotes }, pageSize, persistToDisk: EmoteConfig.HasWritableDiskConfig);
+                settings.SavedPages = EmoteConfig.GetEditablePages(pageSize);
+                settings.HasCustomPages = true;
                 settings.SavedEmotes = new List<string>(EmoteConfig.Emotes);
             }
 

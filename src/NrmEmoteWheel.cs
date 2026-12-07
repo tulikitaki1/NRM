@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Celeste;
+using Celeste.Mod;
 using Celeste.Mod.CelesteNet.Client;
 using Celeste.Mod.CelesteNet.Client.Entities;
 using Microsoft.Xna.Framework;
@@ -269,8 +270,8 @@ namespace NRM
 
             base.Render();
 
-            IReadOnlyList<string> emotes = Emotes;
-            if (emotes == null || emotes.Count == 0 || BG == null)
+            IReadOnlyList<string> emotes = Emotes ?? Array.Empty<string>();
+            if (BG == null || (emotes.Count == 0 && TotalPages <= 1))
             {
                 return;
             }
@@ -354,6 +355,35 @@ namespace NRM
             if (Indicator != null && Shown && Selected >= 0)
             {
                 Indicator.DrawCentered(center, wheelTint, Vector2.One * scale, Angle);
+            }
+
+            if (count == 0)
+            {
+                string emptyMsg = "MODOPTIONS_NRM_ORG_EMPTY_WHEEL".DialogCleanOrNull() ?? "Vacía";
+                CelesteNetClientFont.DrawOutline(
+                    emptyMsg,
+                    center + new Vector2(0f, -18f * scale),
+                    new Vector2(0.5f, 0.5f),
+                    Vector2.One * 0.24f * scale,
+                    Color.LightGray * (alpha * 0.85f),
+                    2f,
+                    Color.Black * (alpha * alpha * alpha)
+                );
+
+                if (TotalPages > 1)
+                {
+                    string emptyPageText = $"{PageIndex + 1}/{TotalPages}";
+                    CelesteNetClientFont.DrawOutline(
+                        emptyPageText,
+                        center + new Vector2(0f, 18f * scale),
+                        new Vector2(0.5f, 0.5f),
+                        Vector2.One * 0.22f * scale,
+                        Color.White * (alpha * 0.85f),
+                        2f,
+                        Color.Black * (alpha * alpha * alpha)
+                    );
+                }
+                return;
             }
 
             float selectedScale = 1.2f

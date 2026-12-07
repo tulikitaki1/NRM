@@ -29,6 +29,8 @@ namespace NRM
         public bool NextPagePressed;
         public int TotalEmotes;
         public int PageSize;
+        public int ExplicitTotalPages;
+        public int CurrentPageEmoteCount;
         public float RawDeltaTime;
     }
 
@@ -95,7 +97,9 @@ namespace NRM
 
             int pageSize = input.PageSize > 0 ? input.PageSize : 8;
             bool expandedMode = pageSize > 8;
-            int totalPages = input.TotalEmotes > 0 ? Math.Max(1, (input.TotalEmotes + pageSize - 1) / pageSize) : 1;
+            int totalPages = input.ExplicitTotalPages > 0
+                ? input.ExplicitTotalPages
+                : (input.TotalEmotes > 0 ? Math.Max(1, (input.TotalEmotes + pageSize - 1) / pageSize) : 1);
             if (PageIndex < 0 || PageIndex >= totalPages)
             {
                 PageIndex = 0;
@@ -165,7 +169,9 @@ namespace NRM
 
                 if (input.Mode == WheelActivationMode.Hold && !input.WDown)
                 {
-                    int pageCountOnClose = GetPageItemCount(input.TotalEmotes, pageSize, PageIndex);
+                    int pageCountOnClose = input.ExplicitTotalPages > 0
+                        ? Math.Clamp(input.CurrentPageEmoteCount, 0, pageSize)
+                        : GetPageItemCount(input.TotalEmotes, pageSize, PageIndex);
                     if (Selected >= 0 && Selected < pageCountOnClose && Selected != _lastSpammedSlot)
                     {
                         result.SendSlotIndex = Selected;
@@ -201,7 +207,9 @@ namespace NRM
                 }
             }
 
-            int pageItemCount = GetPageItemCount(input.TotalEmotes, pageSize, PageIndex);
+            int pageItemCount = input.ExplicitTotalPages > 0
+                ? Math.Clamp(input.CurrentPageEmoteCount, 0, pageSize)
+                : GetPageItemCount(input.TotalEmotes, pageSize, PageIndex);
             if (expandedMode)
             {
                 StepExpandedNavigation(in input, pageItemCount, ref result);

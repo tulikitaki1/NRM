@@ -1,7 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Net.Http;
 using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+using Celeste;
 using Celeste.Mod;
 using Celeste.Mod.Helpers;
 using MonoMod.RuntimeDetour;
@@ -27,6 +31,9 @@ namespace NRM.Updater
 
         private static Hook _downloadListHook;
         private static Hook _getMirrorsHook;
+        private static int _isUpdating;
+
+        public static bool IsUpdating => Volatile.Read(ref _isUpdating) != 0;
 
         public static void Load()
         {
@@ -75,6 +82,7 @@ namespace NRM.Updater
 
             updates ??= new Dictionary<string, ModUpdateInfo>(StringComparer.Ordinal);
 
+            string modVer = NrmModule.Instance?.Metadata?.VersionString ?? "1.6.0";
             string[] urls = { PrimaryUpdateManifestUrl, SecondaryUpdateManifestUrl, FallbackUpdateManifestUrl };
             string lastError = null;
 
@@ -86,9 +94,10 @@ namespace NRM.Updater
                     {
                         Timeout = TimeSpan.FromSeconds(10)
                     };
-                    client.DefaultRequestHeaders.UserAgent.ParseAdd("NRM-Updater/1.5.0");
+                    client.DefaultRequestHeaders.UserAgent.ParseAdd($"NRM-Updater/{modVer}");
 
-                    string yaml = client.GetStringAsync(urls[i]).GetAwaiter().GetResult();
+                    string url = $"{urls[i]}?t={DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}";
+                    string yaml = client.GetStringAsync(url).GetAwaiter().GetResult();
                     if (ApplyManifestYaml(updates, yaml))
                     {
                         return updates;
@@ -200,6 +209,153 @@ namespace NRM.Updater
         private static IEnumerable<string> HookGetAllMirrorUrls(OrigGetAllMirrorUrls orig, ModUpdateInfo mod)
         {
             return ResolveMirrorUrls(mod, m => orig(m));
+        }
+
+        public static bool IsRemoteVersionNewer(Version localVersion, string remoteVersionText)
+        {
+            if (localVersion == null || string.IsNullOrWhiteSpace(remoteVersionText))
+            {
+                return false;
+            }
+
+            string trimmed = remoteVersionText.Trim();
+            if (trimmed.StartsWith("v", StringComparison.OrdinalIgnoreCase))
+            {
+                trimmed = trimmed.Substring(1);
+            }
+
+            int dashIdx = trimmed.IndexOf('-');
+            if (dashIdx > 0)
+            {
+                trimmed = trimmed.Substring(0, dashIdx);
+            }
+
+            if (!Version.TryParse(trimmed, out Version remoteVersion))
+            {
+                return false;
+            }
+
+            return remoteVersion > NormalizeVersion(localVersion);
+        }
+
+        private static Version NormalizeVersion(Version v)
+        {
+            if (v == null)
+            {
+                return new Version(0, 0, 0);
+            }
+
+            int minor = v.Minor >= 0 ? v.Minor : 0;
+            int build = v.Build >= 0 ? v.Build : 0;
+            return v.Revision > 0
+                ? new Version(v.Major, minor, build, v.Revision)
+                : new Version(v.Major, minor, build);
+        }
+
+        public static void TriggerInGameUpdateCheck(Action<string> onStatusChanged)
+        {
+            if (Interlocked.CompareExchange(ref _isUpdating, 1, 0) != 0)
+            {
+                return;
+            }
+
+            EverestModuleMetadata meta = NrmModule.Instance?.Metadata;
+            if (meta == null || string.IsNullOrEmpty(meta.PathArchive))
+            {
+                Interlocked.Exchange(ref _isUpdating, 0);
+                onStatusChanged?.Invoke("MODOPTIONS_NRM_UPD_ZIP_ONLY".DialogCleanOrNull() ?? "Solo disponible en ZIP");
+                return;
+            }
+
+            onStatusChanged?.Invoke("MODOPTIONS_NRM_UPD_CHECKING".DialogCleanOrNull() ?? "Buscando...");
+
+            _ = Task.Run(async () =>
+            {
+                string tempZip = null;
+                try
+                {
+                    using var client = new HttpClient
+                    {
+                        Timeout = TimeSpan.FromSeconds(25)
+                    };
+                    string modVer = meta.VersionString ?? "1.6.0";
+                    client.DefaultRequestHeaders.UserAgent.ParseAdd($"NRM-Updater/{modVer}");
+                    client.DefaultRequestHeaders.TryAddWithoutValidation("Cache-Control", "no-cache");
+
+                    ModUpdateInfo remote = null;
+                    string[] urls = { PrimaryUpdateManifestUrl, SecondaryUpdateManifestUrl, FallbackUpdateManifestUrl };
+                    for (int i = 0; i < urls.Length; i++)
+                    {
+                        try
+                        {
+                            string manifestUrl = $"{urls[i]}?t={DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}";
+                            string yaml = await client.GetStringAsync(manifestUrl).ConfigureAwait(false);
+                            remote = ParseManifestYaml(yaml);
+                            if (remote != null)
+                            {
+                                break;
+                            }
+                        }
+                        catch
+                        {
+                            // Prueba siguiente espejo.
+                        }
+                    }
+
+                    if (remote == null || string.IsNullOrWhiteSpace(remote.URL))
+                    {
+                        throw new InvalidOperationException("No se pudo obtener update.yaml de NRM.");
+                    }
+
+                    if (!IsRemoteVersionNewer(meta.Version, remote.Version))
+                    {
+                        string upToDateFmt = "MODOPTIONS_NRM_UPD_UP_TO_DATE".DialogCleanOrNull() ?? "Al día (v{0})";
+                        onStatusChanged?.Invoke(string.Format(upToDateFmt, meta.VersionString ?? remote.Version));
+                        return;
+                    }
+
+                    string dlFmt = "MODOPTIONS_NRM_UPD_DOWNLOADING".DialogCleanOrNull() ?? "Descargando v{0}...";
+                    onStatusChanged?.Invoke(string.Format(dlFmt, remote.Version));
+
+                    tempZip = Path.Combine(Path.GetTempPath(), $"NRM_upd_{Guid.NewGuid():N}.zip");
+                    using (HttpResponseMessage resp = await client.GetAsync(remote.URL, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false))
+                    {
+                        resp.EnsureSuccessStatusCode();
+                        await using Stream remoteStream = await resp.Content.ReadAsStreamAsync().ConfigureAwait(false);
+                        await using FileStream fs = File.Create(tempZip);
+                        await remoteStream.CopyToAsync(fs).ConfigureAwait(false);
+                    }
+
+                    ModUpdaterHelper.VerifyChecksum(remote, tempZip);
+
+                    onStatusChanged?.Invoke("MODOPTIONS_NRM_UPD_INSTALLING".DialogCleanOrNull() ?? "Instalando...");
+                    ModUpdaterHelper.InstallModUpdate(remote, meta, tempZip);
+                    tempZip = null;
+
+                    onStatusChanged?.Invoke("MODOPTIONS_NRM_UPD_RESTARTING".DialogCleanOrNull() ?? "Reiniciando juego...");
+                    _ = MainThreadHelper.Schedule(() => Everest.QuickFullRestart());
+                }
+                catch (Exception ex)
+                {
+                    Logger.Log(LogLevel.Warn, ModName, $"Error en actualización directa de NRM: {ex.Message}");
+                    onStatusChanged?.Invoke("MODOPTIONS_NRM_UPD_FAILED".DialogCleanOrNull() ?? "Error al actualizar");
+                }
+                finally
+                {
+                    if (!string.IsNullOrEmpty(tempZip) && File.Exists(tempZip))
+                    {
+                        try
+                        {
+                            File.Delete(tempZip);
+                        }
+                        catch
+                        {
+                            // Ignora errores al limpiar el zip temporal.
+                        }
+                    }
+                    Interlocked.Exchange(ref _isUpdating, 0);
+                }
+            });
         }
     }
 }

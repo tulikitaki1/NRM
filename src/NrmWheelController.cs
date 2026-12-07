@@ -239,6 +239,10 @@ namespace NRM
 
             bool confirmPressed = IsExpandedConfirmPressed(kb, in keys);
 
+            int effectiveTotalPages = enablePageSwitching ? _config.GetTotalPages(pageSize) : 1;
+            int previewPageIndex = effectiveTotalPages > 0 ? ((_state.PageIndex % effectiveTotalPages) + effectiveTotalPages) % effectiveTotalPages : 0;
+            string[] currentPagePreview = _config.GetPageEmotes(previewPageIndex, pageSize);
+
             var wheelInput = new NrmWheelInput
             {
                 Enabled = enabled,
@@ -263,6 +267,8 @@ namespace NRM
                 NextPagePressed = enablePageSwitching && kb != null && AnyKeyPressed(kb, keys.NextPageKeys),
                 TotalEmotes = enablePageSwitching ? _config.Emotes.Length : Math.Min(_config.Emotes.Length, pageSize),
                 PageSize = pageSize,
+                ExplicitTotalPages = effectiveTotalPages,
+                CurrentPageEmoteCount = currentPagePreview.Length,
                 RawDeltaTime = Engine.RawDeltaTime
             };
 
